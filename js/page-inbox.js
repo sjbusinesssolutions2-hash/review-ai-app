@@ -22,6 +22,26 @@ const InboxPage = {
     });
   },
 
+  isCurrentLocationPro(businessId) {
+    const storedPlan = String(
+      localStorage.getItem((window.CONFIG && CONFIG.STORAGE_KEYS && CONFIG.STORAGE_KEYS.BUSINESS_PLAN) || 'sjbs_business_plan') || ''
+    ).toLowerCase();
+
+    if (storedPlan === 'pro' || storedPlan === 'active') return true;
+
+    try {
+      const rawUser = localStorage.getItem((window.CONFIG && CONFIG.STORAGE_KEYS && CONFIG.STORAGE_KEYS.USER_DATA) || 'user');
+      if (rawUser) {
+        const user = JSON.parse(rawUser);
+        const loc = (user.locations || []).find(l => (l.locationId || l._id) === businessId);
+        const locPlan = String(loc?.subscriptionStatus || '').toLowerCase();
+        if (locPlan === 'pro' || locPlan === 'active') return true;
+      }
+    } catch (_) {}
+
+    return false;
+  },
+
   async loadInboxTasks() {
     const userId = Auth.getUserId();
     const businessId = localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID);
@@ -52,8 +72,10 @@ const InboxPage = {
 
       const data = await res.json();
       const all = data.reviews || [];
+      const unreplied = all.filter(r => !r.reply);
 
-      this.unrepliedReviews = all.filter(r => !r.reply);
+      const isPro = this.isCurrentLocationPro(businessId);
+      this.unrepliedReviews = isPro ? unreplied : unreplied.slice(0, 2);
 
       this.renderTasks();
     } catch (err) {
