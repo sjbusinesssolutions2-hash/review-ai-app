@@ -64,22 +64,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!bizId || !userId || !API_BASE) return;
 
+    const pendingEl = document.getElementById('ar-pending-count');
+    const creditsEl = document.getElementById('ar-credits-count');
+    const subtitleEl = document.getElementById('ar-business-name');
+
     try {
       const res = await fetch(
         `${API_BASE}/api/auto-reply/status/${encodeURIComponent(bizId)}?userId=${encodeURIComponent(userId)}&t=${Date.now()}`,
         { headers: { 'Cache-Control': 'no-cache' } }
       );
-      if (!res.ok) return;
 
       const data = await res.json();
-      if (!data.success) return;
 
-      const pendingEl = document.getElementById('ar-pending-count');
-      const creditsEl = document.getElementById('ar-credits-count');
-      const titleEl = document.getElementById('ar-business-title');
-      const subtitleEl = document.getElementById('ar-business-name');
+      if (!res.ok || !data.success) {
+        if (subtitleEl) subtitleEl.textContent = `Sync error (${res.status}): ${data.error || 'Check server route'}`;
+        return;
+      }
 
       const locName = data.location?.locationName || readSelectedBusiness().name;
+      const titleEl = document.getElementById('ar-business-title');
       if (titleEl && locName) titleEl.textContent = locName;
       if (subtitleEl && locName) subtitleEl.textContent = locName;
 
@@ -93,7 +96,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const rawPlan = String(data.location?.subscriptionStatus || 'free').toLowerCase();
       const isPro = rawPlan === 'pro' || rawPlan === 'active';
       renderPlanBadge(isPro, rawPlan);
-    } catch (_) {}
+    } catch (err) {
+      if (subtitleEl) subtitleEl.textContent = `Network error: ${err.message}`;
+    }
   }
 
   window.addEventListener('sjbs_business_changed', refreshAutoReply);
