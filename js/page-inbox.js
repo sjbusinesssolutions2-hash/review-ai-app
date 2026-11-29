@@ -74,8 +74,10 @@ const InboxPage = {
       const all = data.reviews || [];
       const unreplied = all.filter(r => !r.reply);
 
-      const isPro = this.isCurrentLocationPro(businessId);
-      this.unrepliedReviews = isPro ? unreplied : unreplied.slice(0, 2);
+      const isPro = Boolean(data.isPro) || this.isCurrentLocationPro(businessId);
+      this.unrepliedReviews = isPro
+        ? unreplied
+        : unreplied.filter(r => Boolean(r.aiDraftReply)).slice(0, 2);
 
       this.renderTasks();
     } catch (err) {
