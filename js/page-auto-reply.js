@@ -1,14 +1,20 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const API_BASE = window.API_BASE_URL || '';
-  const userId = localStorage.getItem('userId');
-  const businessId = localStorage.getItem('selectedBusinessId') || localStorage.getItem('businessId');
+  const API_BASE = (window.CONFIG && CONFIG.API_BASE_URL) || '';
 
-  if (!userId || !businessId) {
-    window.location.href = 'index.html';
-    return;
+  function getUserId() {
+    if (window.Auth && typeof Auth.getUserId === 'function') {
+      return Auth.getUserId();
+    }
+    return localStorage.getItem('userId');
+  }
+
+  function getActiveBusinessId() {
+    const activeKey = (window.CONFIG && CONFIG.STORAGE_KEYS && CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID) || 'sjbs_selected_business_id';
+    return localStorage.getItem(activeKey) || localStorage.getItem('sjbs_selected_business_id');
   }
 
   let currentEnabled = true;
+  let pollTimer = null;
 
   function formatEta(minutes) {
     if (!minutes || minutes <= 0) return 'Queue clear';
@@ -76,8 +82,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function loadStatus() {
+    const userId = getUserId();
+    const businessId = getActiveBusinessId();
+    if (!userId || !businessId) return;
+
     try {
-      const res = await fetch(`${API_BASE}/api/auto-reply/status/${encodeURIComponent(businessId)}?userId=${encodeURIComponent(userId)}`);
+      const res = await fetch(
+        `${API_BASE}/api/auto-reply/status/${encodeURIComponent(businessId)}?userId=${encodeURIComponent(userId)}&t=${Date.now()}`,
+        { headers: { 'Cache-Control': 'no-cache' } }
+      );
       const data = await res.json();
       if (!data.success) return;
 
@@ -124,6 +137,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.getElementById('toggle-autoreply-btn')?.addEventListener('click', async () => {
+    const userId = getUserId();
+    const businessId = getActiveBusinessId();
+    if (!userId || !businessId) return;
+
     const nextState = !currentEnabled;
     renderToggle(nextState);
     try {
@@ -139,6 +156,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('refresh-status-btn')?.addEventListener('click', loadStatus);
 
-  loadStatus();
-  setInterval(loadStatus, 15000);
+  // Reload whenever the user switches locations in the top dropdown
+  window.addEventListener('sjbs_business_changed', loadStatus);
+
+  // Wait briefly for Navigation.init() to set active business on first load
+  setTimeout(loadStatus, 400);
+  pollTimer = setInterval(loadStatus, 15000);
 });
