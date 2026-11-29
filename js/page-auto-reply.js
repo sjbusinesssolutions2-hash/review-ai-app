@@ -1,34 +1,26 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const API_BASE = (window.CONFIG && CONFIG.API_BASE_URL) || '';
-
-  const userId = window.Auth && typeof Auth.getUserId === 'function'
-    ? Auth.getUserId()
-    : localStorage.getItem('userId');
-
+  const userId = Auth.getUserId();
   if (!userId) {
     window.location.href = 'login.html';
     return;
   }
 
   function getActiveBusinessId() {
-    const keys = (window.CONFIG && CONFIG.STORAGE_KEYS) || {};
     return (
-      localStorage.getItem(keys.ACTIVE_BUSINESS_ID) ||
+      localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID) ||
       localStorage.getItem('sjbs_selected_business_id') ||
-      localStorage.getItem('activeBusinessId') ||
       ''
     );
   }
 
   function renderLocationCard() {
-    const keys = (window.CONFIG && CONFIG.STORAGE_KEYS) || {};
     const businessId = getActiveBusinessId();
-    const storedName = localStorage.getItem(keys.BUSINESS_NAME || 'sjbs_business_name') || '';
-    const storedPlan = String(localStorage.getItem(keys.BUSINESS_PLAN || 'sjbs_business_plan') || 'free').toLowerCase();
+    const storedName = localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_NAME) || '';
+    const storedPlan = String(localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_PLAN) || 'free').toLowerCase();
 
     let matchedLoc = null;
     try {
-      const rawUser = localStorage.getItem(keys.USER_DATA || 'user');
+      const rawUser = localStorage.getItem(CONFIG.STORAGE_KEYS.USER_DATA);
       if (rawUser) {
         const user = JSON.parse(rawUser);
         matchedLoc = (user.locations || []).find(
@@ -66,7 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderLocationCard();
 
     const businessId = getActiveBusinessId();
-    if (!businessId || !API_BASE) return;
+    if (!businessId) return;
 
     const pendingEl = document.getElementById('ar-pending-count');
     const creditsEl = document.getElementById('ar-credits-count');
@@ -76,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const res = await fetch(
-        `${API_BASE}/api/auto-reply/status/${encodeURIComponent(businessId)}?userId=${encodeURIComponent(userId)}&t=${Date.now()}`,
+        `${CONFIG.API_BASE_URL}/api/auto-reply/status/${encodeURIComponent(businessId)}?userId=${encodeURIComponent(userId)}&t=${Date.now()}`,
         { headers: { 'Cache-Control': 'no-cache' } }
       );
       if (!res.ok) return;
@@ -108,6 +100,5 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   window.addEventListener('sjbs_business_changed', loadAutoReplyStatus);
-  window.addEventListener('businessChanged', loadAutoReplyStatus);
   setTimeout(loadAutoReplyStatus, 300);
 });
