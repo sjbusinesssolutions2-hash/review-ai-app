@@ -13,7 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const creditsEl = document.getElementById('mp-credits-value');
   const subscribedAtEl = document.getElementById('mp-subscribed-at');
   const cancelledRowEl = document.getElementById('mp-cancelled-row');
-  const cancelledAtEl = document.getElementById('mp-cancelled-at');
   const cancelSectionEl = document.getElementById('mp-cancel-section');
   const openCancelBtn = document.getElementById('mp-open-cancel-btn');
   const cancelModal = document.getElementById('cancel-confirm-modal');
@@ -54,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (subscribedAtEl) subscribedAtEl.textContent = formatDate(loc?.subscribedAt);
 
-    if (cancelledRowEl && cancelledAtEl) {
+    if (cancelledRowEl) {
       if (isPro && isScheduledCancel) {
         cancelledRowEl.classList.remove('hidden');
         cancelledRowEl.innerHTML = `Ends on: <strong class="text-amber-600">${periodEndText}</strong>`;
@@ -116,7 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const res = await fetch(
-        `${CONFIG.API_BASE_URL}/api/auto-reply/status/${encodeURIComponent(businessId)}?userId=${encodeURIComponent(userId)}&t=${Date.now()}`,
+        `${CONFIG.API_BASE_URL}/api/subscription/status?userId=${encodeURIComponent(userId)}&locationId=${encodeURIComponent(businessId)}&t=${Date.now()}`,
         { headers: { 'Cache-Control': 'no-cache' } }
       );
       if (!res.ok) return;
