@@ -17,10 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const openModalBtn = document.getElementById('ar-open-credits-modal-btn');
   const closeModalBtn = document.getElementById('close-credits-modal-btn');
   const packCards = document.querySelectorAll('.ar-pack-card');
-  const modalAutoTopupCb = document.getElementById('modal-autotopup-checkbox');
-  const modalAutoTopupDesc = document.getElementById('modal-autotopup-desc');
   const modalBuyBtn = document.getElementById('modal-buy-credits-btn');
-  const cardAutoTopupCb = document.getElementById('ar-card-autotopup');
   const autoReplyToggle = document.getElementById('ar-enabled-toggle');
 
   function getActiveBusinessId() {
@@ -53,18 +50,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (modalBuyBtn) {
       modalBuyBtn.textContent = `Get ${pack.credits} credits · ${pack.priceLabel}`;
     }
-    if (modalAutoTopupDesc) {
-      modalAutoTopupDesc.textContent = `We'll automatically charge ${pack.priceLabel} for ${pack.credits} credits each time your balance drops to 3. Turn it off anytime. First order only: turning it on adds 25 bonus credits to this pack.`;
-    }
   }
 
   function openCreditsModal() {
     if (!getActiveBusinessId()) {
       alert('Please select a business location from the sidebar first.');
       return;
-    }
-    if (modalAutoTopupCb && cardAutoTopupCb) {
-      modalAutoTopupCb.checked = cardAutoTopupCb.checked;
     }
     updatePackSelection(selectedPack);
     modal.classList.remove('hidden');
@@ -130,7 +121,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const dotEl = document.getElementById('ar-status-dot');
     const toggleHeadingEl = document.getElementById('ar-toggle-heading');
     const toggleSubtextEl = document.getElementById('ar-toggle-subtext');
-    const autoTopupNoteEl = document.getElementById('ar-autotopup-note');
 
     try {
       const res = await fetch(
@@ -169,11 +159,6 @@ document.addEventListener('DOMContentLoaded', () => {
         toggleSubtextEl.textContent = enabled
           ? 'Replying automatically to eligible reviews.'
           : 'Turn it on to reply to new reviews automatically.';
-      }
-      if (autoTopupNoteEl) {
-        autoTopupNoteEl.textContent = enabled
-          ? 'Auto top-up refills automatically when credits run low.'
-          : 'Turn on auto-reply to use auto top-up.';
       }
 
       if (badgeEl) {
@@ -244,9 +229,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const pack = PACKS[selectedPack];
-    const autoTopUp = Boolean(modalAutoTopupCb?.checked);
-    if (cardAutoTopupCb) cardAutoTopupCb.checked = autoTopUp;
-
     modalBuyBtn.disabled = true;
     modalBuyBtn.textContent = 'Processing...';
 
@@ -259,7 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
           locationId: businessId,
           credits: pack.credits,
           amountInr: pack.amountInr,
-          autoTopUp
+          autoTopUp: false
         })
       });
       const data = await res.json();
@@ -267,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       closeCreditsModal();
       await loadAutoReplyStatus();
-      alert(`Added ${pack.credits + (data.bonusApplied || 0)} credits!`);
+      alert(`Added ${pack.credits} credits!`);
     } catch (err) {
       alert(err.message);
     } finally {
