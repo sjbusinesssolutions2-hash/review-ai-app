@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SJbs.AI - Manage Plan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .btn-blue { background-color: #3b82f6; color: #ffffff; font-weight: 500; transition: background 0.2s ease; }
+    .btn-blue:hover { background-color: #2563eb; }
+
+    #sidebar-overlay { transition: opacity 0.25s ease-in-out, visibility 0.25s ease-in-out; }
+    #sidebar-overlay.overlay-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    #sidebar-overlay.overlay-visible { opacity: 1; visibility: visible; pointer-events: auto; }
+
+    #app-sidebar { transition: transform 0.25s ease-in-out; }
+    #app-sidebar.sidebar-closed { transform: translateX(-100%); }
+    #app-sidebar.sidebar-open { transform: translateX(0); }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 flex flex-col selection:bg-blue-500 selection:text-white">
+
+  <!-- Component Containers -->
+  <div id="header-container"></div>
+  <div id="sidebar-container"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <!-- Page Title -->
+    <div class="space-y-1">
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Plan &amp; Subscription</h1>
+      <p id="mp-location-subtitle" class="text-xs sm:text-sm text-slate-500">
+        Manage subscription details and cancellation for your active business location.
+      </p>
+    </div>
+
+    <!-- Active Plan Overview Card -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+      <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Active Location</div>
+          <h2 id="mp-business-name" class="text-lg font-extrabold text-slate-900 mt-0.5">Loading location...</h2>
+        </div>
+        <span id="mp-status-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">
+          Free
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-slate-50 border border-slate-100 rounded-xl p-4">
+          <div class="text-xs text-slate-500">Current Plan</div>
+          <div id="mp-plan-title" class="text-base font-extrabold text-slate-900 mt-1">Base (Free)</div>
+          <div id="mp-plan-desc" class="text-xs text-slate-500 mt-1">
+            Manual replies &amp; credit-based auto-replies.
+          </div>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-100 rounded-xl p-4">
+          <div class="text-xs text-slate-500">Reply Credits Balance</div>
+          <div id="mp-credits-value" class="text-base font-extrabold text-slate-900 mt-1">0 credits</div>
+          <div class="text-xs text-slate-500 mt-1">
+            Credits never expire and stay usable after cancellation.
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 pt-1">
+        <span>Activated on: <strong id="mp-subscribed-at" class="text-slate-800">—</strong></span>
+        <span id="mp-cancelled-row" class="hidden">Cancelled on: <strong id="mp-cancelled-at" class="text-rose-600">—</strong></span>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex flex-wrap items-center gap-3 pt-2">
+        <a href="upgrade-plan.html" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold btn-blue shadow-xs">
+          View / Change Plans
+        </a>
+        <a href="auto-reply.html" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 transition">
+          Auto-Reply &amp; Credits
+        </a>
+      </div>
+    </section>
+
+    <!-- Cancellation Card -->
+    <section id="mp-cancel-section" class="bg-white border border-rose-200/80 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+          <i class="fa-solid fa-circle-exclamation"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Cancel PRO Subscription</h3>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">
+            Cancelling turns off automatic replies for new incoming reviews on this location. Any remaining reply credits you bought will remain in your account.
+          </p>
+        </div>
+      </div>
+
+      <div class="pt-1">
+        <button id="mp-open-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">
+          Cancel subscription
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Cancellation Confirmation Modal -->
+  <div id="cancel-confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <h3 class="text-lg font-extrabold text-slate-900">Confirm cancellation?</h3>
+      <p id="mp-cancel-modal-copy" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+        Are you sure you want to cancel PRO for this location? You can re-activate anytime from Upgrade Plan.
+      </p>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button id="mp-dismiss-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition">
+          Keep PRO
+        </button>
+        <button id="mp-confirm-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">
+          Yes, cancel plan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Unified JS Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/components.js"></script>
+  <script src="js/page-manage-plan.js"></script>
+
+</body>
+</html>
