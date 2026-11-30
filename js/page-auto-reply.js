@@ -240,8 +240,7 @@ document.addEventListener('DOMContentLoaded', () => {
           userId,
           locationId: businessId,
           credits: pack.credits,
-          amountInr: pack.amountInr,
-          autoTopUp: false
+          amountInr: pack.amountInr
         })
       });
       const data = await res.json();
