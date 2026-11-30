@@ -1,53 +1,39 @@
-(function () {
-  const API_BASE = window.APP_CONFIG?.API_BASE_URL || '';
+document.addEventListener('DOMContentLoaded', () => {
+  const userId = Auth.getUserId();
+  if (!userId) {
+    window.location.href = 'login.html';
+    return;
+  }
 
   const PLANS = {
-    monthly: {
-      amount: '$35',
-      period: '/mo',
-      subtext: 'billed monthly',
-      checkoutConfigKey: 'PRO_MONTHLY_CHECKOUT_URL'
-    },
-    yearly: {
-      amount: '$29',
-      period: '/month',
-      subtext: 'billed $348 annually',
-      checkoutConfigKey: 'PRO_YEARLY_CHECKOUT_URL'
-    }
+    monthly: { amountInr: 2499, priceLabel: '₹2,499', period: '/mo', note: 'billed monthly' },
+    yearly: { amountInr: 23988, priceLabel: '₹1,999', period: '/month', note: 'billed ₹23,988 annually' }
   };
 
   let billingCycle = 'monthly';
-  let locations = [];
-  let selectedLocationId = '';
 
-  const locationSelect = document.getElementById('upgrade-location-select');
-  const toggleMonthlyBtn = document.getElementById('toggle-monthly');
-  const toggleYearlyBtn = document.getElementById('toggle-yearly');
+  const toggleMonthlyBtn = document.getElementById('up-toggle-monthly');
+  const toggleYearlyBtn = document.getElementById('up-toggle-yearly');
+  const priceEl = document.getElementById('up-pro-price');
+  const periodEl = document.getElementById('up-pro-period');
+  const noteEl = document.getElementById('up-pro-note');
+  const getProBtn = document.getElementById('up-get-pro-btn');
+  const baseCard = document.getElementById('up-base-card');
+  const baseBadge = document.getElementById('up-base-badge');
+  const baseBtn = document.getElementById('up-base-btn');
+  const proCard = document.getElementById('up-pro-card');
+  const proBadge = document.getElementById('up-pro-badge');
+  const locSubtitle = document.getElementById('up-selected-location');
 
-  const baseCard = document.getElementById('base-card');
-  const baseCurrentBadge = document.getElementById('base-current-badge');
-  const basePlanBtn = document.getElementById('base-plan-btn');
-
-  const proCard = document.getElementById('pro-card');
-  const proActiveBadge = document.getElementById('pro-active-badge');
-  const proPriceAmount = document.getElementById('pro-price-amount');
-  const proPricePeriod = document.getElementById('pro-price-period');
-  const proBillingSubtext = document.getElementById('pro-billing-subtext');
-  const getProBtn = document.getElementById('get-pro-btn');
-  const creditsPageLink = document.getElementById('credits-page-link');
-
-  function getStoredUser() {
-    if (window.Auth && typeof window.Auth.getUser === 'function') {
-      return window.Auth.getUser();
-    }
-    try {
-      return JSON.parse(localStorage.getItem('user') || 'null');
-    } catch (_) {
-      return null;
-    }
+  function getActiveBusinessId() {
+    return (
+      localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID) ||
+      localStorage.getItem('sjbs_selected_business_id') ||
+      ''
+    );
   }
 
-  function updateBillingUI(cycle) {
+  function setCycle(cycle) {
     billingCycle = cycle;
     const isYearly = cycle === 'yearly';
 
@@ -59,162 +45,98 @@
       ? 'px-5 py-2 rounded-full text-sm font-semibold bg-white text-slate-900 shadow-sm transition'
       : 'px-5 py-2 rounded-full text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
 
-    const plan = PLANS[cycle];
-    proPriceAmount.textContent = plan.amount;
-    proPricePeriod.textContent = plan.period;
-    proBillingSubtext.textContent = plan.subtext;
+    const p = PLANS[cycle];
+    priceEl.textContent = p.priceLabel;
+    periodEl.textContent = p.period;
+    noteEl.textContent = p.note;
   }
 
-  function updateLocationPlanUI() {
-    const activeLoc = locations.find((l) => l.locationId === selectedLocationId);
-    const isPro = activeLoc?.subscriptionStatus === 'pro';
-
-    if (creditsPageLink) {
-      creditsPageLink.href = selectedLocationId
-        ? `credits.html?locationId=${encodeURIComponent(selectedLocationId)}`
-        : 'credits.html';
-    }
-
-    if (isPro) {
-      baseCard.className = 'bg-white border border-slate-200 rounded-2xl p-6 shadow-sm transition';
-      baseCurrentBadge.classList.add('hidden');
-      basePlanBtn.textContent = 'Free tier';
-
-      proCard.className = 'bg-white border-2 border-blue-600 rounded-2xl p-6 shadow-sm relative transition';
-      proActiveBadge.classList.remove('hidden');
-      getProBtn.textContent = 'PRO Active on this Location';
-      getProBtn.disabled = true;
-      getProBtn.className = 'w-full py-3.5 rounded-xl font-semibold text-sm bg-emerald-600 text-white cursor-default';
-    } else {
-      baseCard.className = 'bg-white border-2 border-blue-600 rounded-2xl p-6 shadow-sm transition';
-      baseCurrentBadge.classList.remove('hidden');
-      basePlanBtn.textContent = 'Current plan';
-
-      proCard.className = 'bg-white border border-slate-200 rounded-2xl p-6 shadow-sm relative transition';
-      proActiveBadge.classList.add('hidden');
-      getProBtn.textContent = 'Get PRO';
-      getProBtn.disabled = false;
-      getProBtn.className = 'w-full py-3.5 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm transition';
-    }
-  }
-
-  async function initLocations() {
-    const user = getStoredUser();
-    const userId = user?._id || user?.id;
-
-    if (!userId) {
-      locationSelect.innerHTML = '<option value="">Sign in to view locations</option>';
+  async function syncLocationPlan() {
+    const businessId = getActiveBusinessId();
+    if (!businessId) {
+      if (locSubtitle) locSubtitle.textContent = 'Select a business location from the sidebar first.';
       return;
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/user/${encodeURIComponent(userId)}`);
-      if (!res.ok) throw new Error('Could not load user locations');
-
+      const res = await fetch(
+        `${CONFIG.API_BASE_URL}/api/auto-reply/status/${encodeURIComponent(businessId)}?userId=${encodeURIComponent(userId)}&t=${Date.now()}`,
+        { headers: { 'Cache-Control': 'no-cache' } }
+      );
+      if (!res.ok) return;
       const data = await res.json();
-      locations = data.user?.locations || data.locations || [];
+      if (!data.success) return;
 
-      if (!locations.length) {
-        locationSelect.innerHTML = '<option value="">No Google Business locations found</option>';
-        return;
+      const locName = data.location?.locationName || '';
+      const isPro = String(data.location?.subscriptionStatus || 'free').toLowerCase() === 'pro';
+
+      if (locSubtitle && locName) {
+        locSubtitle.textContent = `${locName} · Reply from your dashboard, automate AI replies, and never miss a review.`;
       }
 
-      const urlParams = new URLSearchParams(window.location.search);
-      const queryLocId = urlParams.get('locationId') || urlParams.get('businessId');
-      const matched = locations.find((l) => l.locationId === queryLocId);
-      selectedLocationId = matched ? matched.locationId : locations[0].locationId;
+      if (isPro) {
+        baseCard.className = 'bg-white border border-slate-200 rounded-2xl p-6 shadow-sm transition';
+        baseBadge.classList.add('hidden');
+        baseBtn.textContent = 'Free tier';
 
-      locationSelect.innerHTML = locations
-        .map((loc) => {
-          const selectedAttr = loc.locationId === selectedLocationId ? 'selected' : '';
-          const label = loc.locationName || loc.locationId;
-          return `<option value="${loc.locationId}" ${selectedAttr}>${label}</option>`;
-        })
-        .join('');
+        proCard.className = 'bg-white border-2 border-blue-600 rounded-2xl p-6 shadow-sm relative transition';
+        proBadge.classList.remove('hidden');
+        getProBtn.textContent = 'PRO Active';
+        getProBtn.disabled = true;
+        getProBtn.className = 'w-full py-3.5 rounded-xl font-semibold text-sm bg-emerald-600 text-white cursor-default';
+      } else {
+        baseCard.className = 'bg-white border-2 border-blue-600 rounded-2xl p-6 shadow-sm transition';
+        baseBadge.classList.remove('hidden');
+        baseBtn.textContent = 'Current plan';
 
-      updateLocationPlanUI();
-    } catch (err) {
-      console.error('[page-upgrade-plan] Load locations error:', err.message);
-      locationSelect.innerHTML = '<option value="">Error loading locations</option>';
-    }
+        proCard.className = 'bg-white border border-slate-200 rounded-2xl p-6 shadow-sm relative transition';
+        proBadge.classList.add('hidden');
+        getProBtn.textContent = 'Get PRO';
+        getProBtn.disabled = false;
+        getProBtn.className = 'w-full py-3.5 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm transition';
+      }
+    } catch (_) {}
   }
 
-  async function handleUpgradeClick() {
-    const user = getStoredUser();
-    const userId = user?._id || user?.id;
-
-    if (!userId || !selectedLocationId) {
-      alert('Please sign in and select a business location first.');
+  getProBtn.addEventListener('click', async () => {
+    const businessId = getActiveBusinessId();
+    if (!businessId) {
+      alert('Please select a business location from the sidebar first.');
       return;
     }
 
     const plan = PLANS[billingCycle];
-    const configuredCheckoutUrl = window.APP_CONFIG?.[plan.checkoutConfigKey];
-
-    // If a Stripe/payment link is configured in js/config.js, redirect with context params
-    if (configuredCheckoutUrl) {
-      const checkoutUrl = new URL(configuredCheckoutUrl);
-      checkoutUrl.searchParams.set('client_reference_id', `${userId}:${selectedLocationId}`);
-      checkoutUrl.searchParams.set('userId', userId);
-      checkoutUrl.searchParams.set('locationId', selectedLocationId);
-      checkoutUrl.searchParams.set('billing', billingCycle);
-      if (user.email) checkoutUrl.searchParams.set('prefilled_email', user.email);
-      window.location.href = checkoutUrl.toString();
-      return;
-    }
-
-    // Fallback direct activation endpoint (sets subscriptionStatus = 'pro' and subscribedAt = now)
     getProBtn.disabled = true;
     getProBtn.textContent = 'Activating PRO...';
 
     try {
-      const res = await fetch(`${API_BASE}/api/subscription/activate`, {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/activate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId,
-          locationId: selectedLocationId,
+          locationId: businessId,
           plan: 'pro',
           billingCycle,
+          amountInr: plan.amountInr,
           subscribedAt: new Date().toISOString()
         })
       });
-
       const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Subscription activation endpoint not configured yet.');
-      }
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to activate PRO');
 
-      const loc = locations.find((l) => l.locationId === selectedLocationId);
-      if (loc) {
-        loc.subscriptionStatus = 'pro';
-        loc.subscribedAt = data.subscribedAt || new Date().toISOString();
-      }
-
-      updateLocationPlanUI();
-      alert('PRO activated! Auto-reply will respond to all new reviews from this moment forward.');
+      await syncLocationPlan();
+      alert('PRO activated for new reviews on this location.');
     } catch (err) {
       alert(err.message);
-      updateLocationPlanUI();
+      await syncLocationPlan();
     }
-  }
+  });
 
-  if (toggleMonthlyBtn) {
-    toggleMonthlyBtn.addEventListener('click', () => updateBillingUI('monthly'));
-  }
-  if (toggleYearlyBtn) {
-    toggleYearlyBtn.addEventListener('click', () => updateBillingUI('yearly'));
-  }
-  if (locationSelect) {
-    locationSelect.addEventListener('change', (e) => {
-      selectedLocationId = e.target.value;
-      updateLocationPlanUI();
-    });
-  }
-  if (getProBtn) {
-    getProBtn.addEventListener('click', handleUpgradeClick);
-  }
+  toggleMonthlyBtn.addEventListener('click', () => setCycle('monthly'));
+  toggleYearlyBtn.addEventListener('click', () => setCycle('yearly'));
 
-  updateBillingUI('monthly');
-  initLocations();
-})();
+  setCycle('monthly');
+  window.addEventListener('sjbs_business_changed', syncLocationPlan);
+  setTimeout(syncLocationPlan, 250);
+});
