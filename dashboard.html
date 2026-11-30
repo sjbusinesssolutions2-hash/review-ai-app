@@ -1,1 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SJbs.AI - Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .btn-blue { background-color: #3b82f6; color: #ffffff; font-weight: 500; transition: background 0.2s ease; }
+    .btn-blue:hover { background-color: #2563eb; }
 
+    #sidebar-overlay { transition: opacity 0.25s ease-in-out, visibility 0.25s ease-in-out; }
+    #sidebar-overlay.overlay-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    #sidebar-overlay.overlay-visible { opacity: 1; visibility: visible; pointer-events: auto; }
+
+    #app-sidebar { transition: transform 0.25s ease-in-out; }
+    #app-sidebar.sidebar-closed { transform: translateX(-100%); }
+    #app-sidebar.sidebar-open { transform: translateX(0); }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 flex flex-col selection:bg-blue-500 selection:text-white">
+
+  <!-- Component Containers -->
+  <div id="header-container"></div>
+  <div id="sidebar-container"></div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+
+    <!-- Top Quick Banner (like Profile Checkup / Auto-Reply shortcut) -->
+    <a href="auto-reply.html" class="block bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-4 shadow-xs transition group">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-full border border-slate-200 bg-slate-50 flex items-center justify-center text-blue-600 shrink-0">
+            <i class="fa-solid fa-wand-magic-sparkles text-base"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600">
+              AI Auto-Reply &amp; Reputation
+            </div>
+            <p id="dash-banner-subtext" class="text-xs sm:text-sm text-slate-600 mt-0.5 leading-snug">
+              Respond automatically to incoming Google reviews and protect your rating.
+            </p>
+          </div>
+        </div>
+        <i class="fa-solid fa-arrow-right text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition text-xs shrink-0"></i>
+      </div>
+    </a>
+
+    <!-- Greeting Header -->
+    <div class="space-y-1">
+      <h1 id="dash-greeting" class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+        Good day
+      </h1>
+      <p id="dash-business-subtitle" class="text-xs sm:text-sm text-slate-500">
+        Here's what's happening at your business today.
+      </p>
+    </div>
+
+    <!-- 2x2 KPI Grid -->
+    <section class="grid grid-cols-2 gap-3.5 sm:gap-4">
+      <!-- Total Reviews -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="text-xs font-medium text-slate-500">Total reviews</div>
+        <div id="dash-total-reviews" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">0</div>
+        <div id="dash-reviews-30d" class="text-[11px] text-slate-400 mt-1">0 in last 30d</div>
+      </div>
+
+      <!-- Rating -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="text-xs font-medium text-slate-500">Rating</div>
+        <div class="flex items-center gap-1.5 mt-2">
+          <span id="dash-rating" class="text-2xl sm:text-3xl font-extrabold text-slate-900">5.0</span>
+          <i class="fa-solid fa-star text-amber-400 text-base sm:text-lg"></i>
+        </div>
+        <div class="text-[11px] text-slate-400 mt-1">Google Business Profile</div>
+      </div>
+
+      <!-- Reply Rate -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="text-xs font-medium text-slate-500">Reply rate</div>
+        <div id="dash-reply-rate" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">0%</div>
+        <div id="dash-replied-fraction" class="text-[11px] text-slate-400 mt-1">0 of 0 replied</div>
+      </div>
+
+      <!-- Reply Credits & Plan -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="flex items-center justify-between gap-1">
+          <span class="text-xs font-medium text-slate-500">Reply credits</span>
+          <span id="dash-plan-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Free</span>
+        </div>
+        <div id="dash-credits" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">0</div>
+        <div id="dash-autoreply-state" class="text-[11px] text-slate-400 mt-1">Auto-reply off</div>
+      </div>
+    </section>
+
+    <!-- Action Card: Reviews Needing Reply -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-regular fa-comment-dots text-base"></i>
+          </div>
+          <div>
+            <h2 id="dash-pending-heading" class="text-base font-bold text-slate-900">
+              0 reviews need your reply
+            </h2>
+            <p id="dash-pending-subtext" class="text-xs sm:text-sm text-slate-500 mt-0.5 leading-relaxed">
+              Reply to protect your rating and keep customers coming back
+            </p>
+          </div>
+        </div>
+
+        <a href="reviews.html" class="shrink-0 btn-blue px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs">
+          Open inbox
+        </a>
+      </div>
+    </section>
+
+    <!-- 7-Day Activity Chart: Reviews & Replies This Week -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-chart-line text-base"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Reviews &amp; replies this week</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Last 7 days of activity</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs text-slate-600 pt-1">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-xs bg-blue-500 inline-block"></span>
+            <span>Reviews</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span>
+            <span>Replies</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- 7-Day Bar Chart Columns -->
+      <div id="dash-weekly-chart" class="grid grid-cols-7 gap-2 pt-4 items-end h-32 border-b border-slate-100 pb-2">
+        <!-- Populated by js/page-dashboard.js -->
+      </div>
+    </section>
+
+    <!-- Bottom Card: Weekly Performance & Reports -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div class="flex items-start gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+          <i class="fa-regular fa-file-lines text-base"></i>
+        </div>
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Your performance this week</h2>
+          <p id="dash-weekly-summary" class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Your weekly performance summary and exportable logs
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a href="reports.html" class="inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 transition">
+          View reports
+        </a>
+        <a href="analytics.html" class="pro-link inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-semibold text-slate-700 transition">
+          Analytics
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Unified JS Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/components.js"></script>
+  <script src="js/page-dashboard.js"></script>
+
+</body>
+</html>
