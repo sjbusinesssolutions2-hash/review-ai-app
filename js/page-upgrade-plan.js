@@ -6,8 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const PLANS = {
-    monthly: { amountInr: 2499, priceLabel: '₹2,499', period: '/mo', note: 'billed monthly' },
-    yearly: { amountInr: 23988, priceLabel: '₹1,999', period: '/month', note: 'billed ₹23,988 annually' }
+    monthly: { amountInr: 2499, priceLabel: '₹2,499', period: '/mo', note: 'billed monthly', label: 'PRO Monthly' },
+    yearly: { amountInr: 23988, priceLabel: '₹1,999', period: '/month', note: 'billed ₹23,988 annually', label: 'PRO Yearly' }
   };
 
   let billingCycle = 'monthly';
@@ -31,6 +31,15 @@ document.addEventListener('DOMContentLoaded', () => {
       localStorage.getItem('sjbs_selected_business_id') ||
       ''
     );
+  }
+
+  function getStoredUserObj() {
+    try {
+      const raw = localStorage.getItem(CONFIG.STORAGE_KEYS.USER_DATA);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   function setCycle(cycle) {
@@ -105,28 +114,78 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    if (typeof window.Razorpay !== 'function') {
+      alert('Razorpay checkout script failed to load. Check your connection.');
+      return;
+    }
+
     const plan = PLANS[billingCycle];
+    const user = getStoredUserObj();
     getProBtn.disabled = true;
-    getProBtn.textContent = 'Activating PRO...';
+    getProBtn.textContent = 'Opening Razorpay...';
 
     try {
-      const res = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/activate`, {
+      const orderRes = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId,
           locationId: businessId,
-          plan: 'pro',
-          billingCycle,
-          amountInr: plan.amountInr,
-          subscribedAt: new Date().toISOString()
+          kind: 'pro',
+          billingCycle
         })
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to activate PRO');
+      const orderData = await orderRes.json();
+      if (!orderRes.ok || !orderData.success) {
+        throw new Error(orderData.error || 'Could not create payment order');
+      }
 
-      await syncLocationPlan();
-      alert('PRO activated for new reviews on this location.');
+      const rzp = new window.Razorpay({
+        key: orderData.keyId,
+        amount: orderData.order.amount,
+        currency: 'INR',
+        name: 'SJbs.AI',
+        description: plan.label,
+        order_id: orderData.order.id,
+        prefill: {
+          name: user?.name || '',
+          email: user?.email || ''
+        },
+        theme: { color: '#2563eb' },
+        handler: async function (response) {
+          try {
+            const verifyRes = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/verify`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userId,
+                locationId: businessId,
+                kind: 'pro',
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature
+              })
+            });
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok || !verifyData.success) {
+              throw new Error(verifyData.error || 'Payment verification failed');
+            }
+
+            await syncLocationPlan();
+            alert('PRO activated for new reviews on this location.');
+          } catch (err) {
+            alert(err.message);
+            await syncLocationPlan();
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            syncLocationPlan();
+          }
+        }
+      });
+
+      rzp.open();
     } catch (err) {
       alert(err.message);
       await syncLocationPlan();
