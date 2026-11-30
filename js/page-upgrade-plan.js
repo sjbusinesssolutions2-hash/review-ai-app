@@ -6,8 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const PLANS = {
-    monthly: { amountInr: 2499, priceLabel: '₹2,499', period: '/mo', note: 'billed monthly', label: 'PRO Monthly' },
-    yearly: { amountInr: 23988, priceLabel: '₹1,999', period: '/month', note: 'billed ₹23,988 annually', label: 'PRO Yearly' }
+    monthly: { priceLabel: '₹2,499', period: '/mo', note: 'auto-renews monthly', label: 'SJbs.AI PRO Monthly' },
+    yearly: { priceLabel: '₹1,999', period: '/month', note: 'auto-renews annually (₹23,988/yr)', label: 'SJbs.AI PRO Yearly' }
   };
 
   let billingCycle = 'monthly';
@@ -125,28 +125,25 @@ document.addEventListener('DOMContentLoaded', () => {
     getProBtn.textContent = 'Opening Razorpay...';
 
     try {
-      const orderRes = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/create-order`, {
+      const subRes = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/create-subscription`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId,
           locationId: businessId,
-          kind: 'pro',
           billingCycle
         })
       });
-      const orderData = await orderRes.json();
-      if (!orderRes.ok || !orderData.success) {
-        throw new Error(orderData.error || 'Could not create payment order');
+      const subData = await subRes.json();
+      if (!subRes.ok || !subData.success) {
+        throw new Error(subData.error || 'Could not create subscription');
       }
 
       const rzp = new window.Razorpay({
-        key: orderData.keyId,
-        amount: orderData.order.amount,
-        currency: 'INR',
+        key: subData.keyId,
+        subscription_id: subData.subscription.id,
         name: 'SJbs.AI',
         description: plan.label,
-        order_id: orderData.order.id,
         prefill: {
           name: user?.name || '',
           email: user?.email || ''
@@ -154,25 +151,25 @@ document.addEventListener('DOMContentLoaded', () => {
         theme: { color: '#2563eb' },
         handler: async function (response) {
           try {
-            const verifyRes = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/verify`, {
+            const verifyRes = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/verify-subscription`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 userId,
                 locationId: businessId,
-                kind: 'pro',
-                razorpay_order_id: response.razorpay_order_id,
+                billingCycle,
                 razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_subscription_id: response.razorpay_subscription_id,
                 razorpay_signature: response.razorpay_signature
               })
             });
             const verifyData = await verifyRes.json();
             if (!verifyRes.ok || !verifyData.success) {
-              throw new Error(verifyData.error || 'Payment verification failed');
+              throw new Error(verifyData.error || 'Subscription verification failed');
             }
 
             await syncLocationPlan();
-            alert('PRO activated for new reviews on this location.');
+            alert('PRO subscription activated for this location.');
           } catch (err) {
             alert(err.message);
             await syncLocationPlan();
