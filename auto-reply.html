@@ -3,63 +3,134 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SJbs.AI - Auto-Reply</title>
+  <title>Auto-Reply — SJbs.AI</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; color: #0f172a; }
-    .btn-blue { background-color: #3b82f6; color: #ffffff; font-weight: 500; transition: background 0.2s ease; }
-    .btn-blue:hover { background-color: #2563eb; }
-
-    #sidebar-overlay { transition: opacity 0.25s ease-in-out, visibility 0.25s ease-in-out; }
-    #sidebar-overlay.overlay-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    #sidebar-overlay.overlay-visible { opacity: 1; visibility: visible; pointer-events: auto; }
-
-    #app-sidebar { transition: transform 0.25s ease-in-out; }
-    #app-sidebar.sidebar-closed { transform: translateX(-100%); }
-    #app-sidebar.sidebar-open { transform: translateX(0); }
-  </style>
-</head>
-<body class="min-h-screen bg-slate-50 flex flex-col selection:bg-blue-500 selection:text-white">
-
-  <div id="header-container"></div>
-  <div id="sidebar-container"></div>
-
-  <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 space-y-5">
-    <div class="space-y-1">
-      <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Auto-Reply</h1>
-      <p id="ar-business-name" class="text-xs sm:text-sm text-slate-500">Select a location from the sidebar</p>
-    </div>
-
-    <div class="bg-white border border-slate-200/80 rounded-3xl p-5 sm:p-6 shadow-xs space-y-5">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-4">
-        <div>
-          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Subscription</p>
-          <p id="ar-business-title" class="text-base font-bold text-slate-900 mt-0.5">Loading...</p>
-        </div>
-        <span id="ar-plan-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">
-          Free
-        </span>
-      </div>
-
-      <div class="grid grid-cols-2 gap-3 sm:gap-4">
-        <div class="bg-slate-50 border border-slate-200/60 rounded-2xl p-4">
-          <p class="text-xs font-semibold text-slate-500">Pending Reviews</p>
-          <p id="ar-pending-count" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">0</p>
-        </div>
-
-        <div class="bg-slate-50 border border-slate-200/60 rounded-2xl p-4">
-          <p class="text-xs font-semibold text-slate-500">Reply Credits</p>
-          <p id="ar-credits-count" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">0</p>
-        </div>
-      </div>
-    </div>
-  </main>
-
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/navigation.js"></script>
   <script src="js/components.js"></script>
-  <script src="js/page-auto-reply.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <div id="navbar-mount"></div>
+
+  <main class="max-w-2xl mx-auto px-4 py-8 sm:py-10">
+    <!-- Top Header + Upgrade Pill -->
+    <div class="flex items-start justify-between gap-3 mb-2">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+          Auto-Reply
+        </h1>
+        <p class="text-slate-600 text-sm sm:text-base mt-1">
+          Automatically reply to every review the moment they come in.
+        </p>
+      </div>
+      <a id="header-upgrade-btn" href="upgrade-plan.html" class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+        Upgrade plan
+      </a>
+    </div>
+
+    <!-- Location Selector -->
+    <div class="mt-5 mb-5">
+      <select id="autoreply-location-select" class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+        <option value="">Loading location...</option>
+      </select>
+    </div>
+
+    <!-- Main Auto-Reply Control Card (ProsperQR Style) -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+      <!-- Toggle Row -->
+      <div class="flex items-center justify-between gap-4 pb-5 border-b border-slate-100">
+        <div class="flex items-start gap-3">
+          <span id="status-dot" class="mt-1.5 h-2.5 w-2.5 rounded-full bg-slate-400 shrink-0"></span>
+          <div>
+            <h2 id="toggle-heading" class="text-base font-bold text-slate-900">
+              Auto-reply is off
+            </h2>
+            <p id="toggle-subtext" class="text-sm text-slate-500 mt-0.5">
+              Turn it on to reply to new reviews automatically.
+            </p>
+          </div>
+        </div>
+
+        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+          <input id="autoreply-toggle" type="checkbox" class="sr-only peer" />
+          <div class="w-12 h-7 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:bg-blue-600"></div>
+        </label>
+      </div>
+
+      <!-- Credits / Plan Status Row -->
+      <div class="py-5 border-b border-slate-100">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-baseline gap-2 flex-wrap">
+            <span id="credits-count-number" class="text-3xl font-extrabold text-rose-600">0</span>
+            <span id="credits-status-label" class="text-sm text-slate-500">credits · out of credits</span>
+            <span id="pro-plan-pill" class="hidden text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+              PRO Active
+            </span>
+          </div>
+
+          <a id="buy-credits-btn" href="credits.html" class="shrink-0 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 shadow-2xs transition">
+            Buy more credits
+          </a>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full h-2 bg-rose-100 rounded-full overflow-hidden mt-3.5" id="credits-bar-track">
+          <div id="credits-bar-fill" class="h-full bg-rose-600 rounded-full transition-all duration-300" style="width: 4%"></div>
+        </div>
+
+        <p id="credits-helper-msg" class="text-xs font-semibold text-rose-600 mt-2.5">
+          Auto-replies are paused — buy credits to resume.
+        </p>
+
+        <!-- Pending Queue Info -->
+        <div id="pending-summary-row" class="mt-3 flex items-center justify-between text-xs text-slate-500 bg-slate-50 rounded-xl px-3.5 py-2.5">
+          <span>Pending eligible reviews: <strong id="pending-reviews-count" class="text-slate-800">0</strong></span>
+          <span id="eta-label">Ready</span>
+        </div>
+      </div>
+
+      <!-- Auto Top-Up Row -->
+      <div class="pt-4">
+        <label class="flex items-start gap-3 cursor-pointer">
+          <input id="card-autotopup-checkbox" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600" />
+          <div>
+            <div class="text-sm font-bold text-slate-800">Auto top-up</div>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Refills when you're running low, so every review gets a reply.
+            </p>
+          </div>
+        </label>
+        <p id="autotopup-hint" class="text-xs text-slate-400 mt-2">
+          Turn on auto-reply to use auto top-up.
+        </p>
+      </div>
+    </section>
+
+    <!-- Recent Auto-Replies Section -->
+    <section class="mt-7">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="text-sm">
+          <span class="font-bold text-slate-900">Recent auto-replies</span>
+          <span class="text-slate-400 mx-1">·</span>
+          <span id="recent-location-name" class="text-slate-500">Business</span>
+        </div>
+        <span id="recent-replies-count" class="text-xs font-medium text-slate-500">0 auto-replies posted</span>
+      </div>
+
+      <div id="recent-replies-container" class="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+        <div class="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+        </div>
+        <h3 class="text-sm font-bold text-slate-900">No auto-replies yet</h3>
+        <p class="text-xs text-slate-500 mt-1">
+          When auto-reply posts a response, it'll show up here.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/page-autoreply.js"></script>
 </body>
 </html>
