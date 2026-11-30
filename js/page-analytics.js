@@ -5,34 +5,51 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  const FILTER_STORAGE_KEY = 'sjbs_analytics_filters_v1';
+  const FILTER_STORAGE_KEY = 'sjbs_analytics_filters_v2';
+  const PAGE_SIZE = 20;
 
   const state = {
-    locations: [], // [{ id, name, reviews: [] }]
+    locations: [], // [{ id, name, reviews: [{ starRating, createTime, replyTime }] }]
     selectedLocationIds: new Set(),
     cmpPreset: 'mtd',
     cmpStart: '',
     cmpEnd: '',
     cmpMode: 'prev_period',
+    cmpSearch: '',
+    cmpSort: 'reviews_desc',
+    cmpPage: 1,
     trendGranularity: 'monthly',
     trendRange: '12m',
+    trendLocSearch: '',
     bdMetric: 'reviews',
     bdGranularity: 'monthly',
     bdRange: '12m'
   };
 
   // DOM Refs
+  const subtitleEl = document.getElementById('analytics-subtitle');
+  const syncStatusEl = document.getElementById('analytics-sync-status');
+  const refreshBtn = document.getElementById('analytics-refresh-btn');
+
+  const cmpSelectedCountEl = document.getElementById('cmp-selected-count');
   const cmpPresetEl = document.getElementById('cmp-preset');
   const cmpStartEl = document.getElementById('cmp-start-date');
   const cmpEndEl = document.getElementById('cmp-end-date');
   const cmpModeEl = document.getElementById('cmp-mode');
   const cmpPrevHintEl = document.getElementById('cmp-prev-range-hint');
   const cmpBannerEl = document.getElementById('cmp-banner-label');
+  const cmpSearchEl = document.getElementById('cmp-table-search');
+  const cmpSortEl = document.getElementById('cmp-table-sort');
   const cmpTbodyEl = document.getElementById('cmp-location-tbody');
+  const cmpPageInfoEl = document.getElementById('cmp-page-info');
+  const cmpPrevPageBtn = document.getElementById('cmp-prev-page');
+  const cmpNextPageBtn = document.getElementById('cmp-next-page');
 
   const trendRangeEl = document.getElementById('trend-range');
   const trendBarsEl = document.getElementById('trend-chart-bars');
   const trendInfoEl = document.getElementById('trend-selected-info');
+  const trendLocCounterEl = document.getElementById('trend-loc-counter');
+  const trendLocSearchEl = document.getElementById('trend-loc-search');
   const trendLocListEl = document.getElementById('trend-locations-list');
 
   const bdRangeEl = document.getElementById('bd-range');
@@ -111,18 +128,20 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function saveFilters(btnEl) {
-    const payload = {
-      cmpPreset: state.cmpPreset,
-      cmpStart: state.cmpStart,
-      cmpEnd: state.cmpEnd,
-      cmpMode: state.cmpMode,
-      trendGranularity: state.trendGranularity,
-      trendRange: state.trendRange,
-      bdMetric: state.bdMetric,
-      bdGranularity: state.bdGranularity,
-      bdRange: state.bdRange
-    };
-    localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(payload));
+    localStorage.setItem(
+      FILTER_STORAGE_KEY,
+      JSON.stringify({
+        cmpPreset: state.cmpPreset,
+        cmpStart: state.cmpStart,
+        cmpEnd: state.cmpEnd,
+        cmpMode: state.cmpMode,
+        trendGranularity: state.trendGranularity,
+        trendRange: state.trendRange,
+        bdMetric: state.bdMetric,
+        bdGranularity: state.bdGranularity,
+        bdRange: state.bdRange
+      })
+    );
     if (btnEl) {
       const orig = btnEl.innerHTML;
       btnEl.innerHTML = `<i class="fa-solid fa-check text-emerald-600 text-[11px]"></i> <span>Saved</span>`;
@@ -159,30 +178,33 @@ document.addEventListener('DOMContentLoaded', () => {
     const sMs = start.getTime();
     const eMs = end.getTime();
 
-    const inRangeReviews = reviews.filter((r) => {
-      const raw = r.createTime || r.updateTime;
-      if (!raw) return false;
-      const t = new Date(raw).getTime();
-      return !Number.isNaN(t) && t >= sMs && t <= eMs;
-    });
+    let revCount = 0;
+    let repliedOfPeriod = 0;
+    let ratingSum = 0;
+    let fiveStarCount = 0;
+    let repCount = 0;
 
-    const inRangeReplies = reviews.filter((r) => {
-      if (!r.reply) return false;
-      const raw = r.replyTime || r.updateTime || r.createTime;
-      if (!raw) return false;
-      const t = new Date(raw).getTime();
-      return !Number.isNaN(t) && t >= sMs && t <= eMs;
-    });
+    for (const r of reviews) {
+      if (r.createTime) {
+        const t = new Date(r.createTime).getTime();
+        if (!Number.isNaN(t) && t >= sMs && t <= eMs) {
+          revCount++;
+          const stars = Number(r.starRating) || 0;
+          ratingSum += stars;
+          if (stars === 5) fiveStarCount++;
+          if (r.replyTime) repliedOfPeriod++;
+        }
+      }
+      if (r.replyTime) {
+        const rt = new Date(r.replyTime).getTime();
+        if (!Number.isNaN(rt) && rt >= sMs && rt <= eMs) {
+          repCount++;
+        }
+      }
+    }
 
-    const revCount = inRangeReviews.length;
-    const repCount = inRangeReplies.length;
-    const repliedOfPeriod = inRangeReviews.filter((r) => Boolean(r.reply)).length;
     const replyRate = revCount > 0 ? Math.round((repliedOfPeriod / revCount) * 100) : null;
-    const avgRating =
-      revCount > 0
-        ? inRangeReviews.reduce((acc, r) => acc + (Number(r.starRating) || 0), 0) / revCount
-        : null;
-    const fiveStarCount = inRangeReviews.filter((r) => Number(r.starRating) === 5).length;
+    const avgRating = revCount > 0 ? ratingSum / revCount : null;
 
     return { revCount, repCount, replyRate, avgRating, fiveStarCount };
   }
@@ -193,13 +215,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (prev === 0 && cur > 0) return `<span class="text-emerald-600">↑100%</span>`;
 
     const diff = isRating ? Number((cur - prev).toFixed(1)) : Math.round(((cur - prev) / prev) * 100);
-    if (diff > 0) {
-      return `<span class="text-emerald-600">↑${isRating ? diff.toFixed(1) : `${diff}%`}</span>`;
-    }
-    if (diff < 0) {
-      return `<span class="text-rose-600">↓${isRating ? Math.abs(diff).toFixed(1) : `${Math.abs(diff)}%`}</span>`;
-    }
+    if (diff > 0) return `<span class="text-emerald-600">↑${isRating ? diff.toFixed(1) : `${diff}%`}</span>`;
+    if (diff < 0) return `<span class="text-rose-600">↓${isRating ? Math.abs(diff).toFixed(1) : `${Math.abs(diff)}%`}</span>`;
     return `<span class="text-slate-400">0%</span>`;
+  }
+
+  function getSelectedLocations() {
+    return state.locations.filter((l) => state.selectedLocationIds.has(l.id));
   }
 
   function renderCompareSection() {
@@ -208,69 +230,124 @@ document.addEventListener('DOMContentLoaded', () => {
     const prevLabel = `${formatShortDate(prevStart)} – ${formatShortDate(prevEnd)}`;
     const modeText = state.cmpMode === 'prev_year' ? 'previous year' : 'previous period';
 
+    const activeLocs = getSelectedLocations();
+    if (cmpSelectedCountEl) {
+      cmpSelectedCountEl.textContent = `${activeLocs.length} of ${state.locations.length} locations`;
+    }
     if (cmpPrevHintEl) cmpPrevHintEl.textContent = prevLabel;
     if (cmpBannerEl) cmpBannerEl.textContent = `${curLabel} vs ${prevLabel} · ${modeText}`;
 
-    const activeLocs = state.locations.filter((l) => state.selectedLocationIds.has(l.id));
-    const allCurReviews = activeLocs.flatMap((l) => l.reviews);
+    // Aggregate across all selected locations
+    let totCurRev = 0, totPrevRev = 0;
+    let totCurRep = 0, totPrevRep = 0;
+    let totCurFive = 0, totPrevFive = 0;
+    let curRatingWeighted = 0, prevRatingWeighted = 0;
+    let curRateSum = 0, curRateCount = 0;
+    let prevRateSum = 0, prevRateCount = 0;
 
-    const curM = computeWindowMetrics(allCurReviews, curStart, curEnd);
-    const prevM = computeWindowMetrics(allCurReviews, prevStart, prevEnd);
+    const locationRows = activeLocs.map((loc) => {
+      const c = computeWindowMetrics(loc.reviews, curStart, curEnd);
+      const p = computeWindowMetrics(loc.reviews, prevStart, prevEnd);
 
-    // Populate KPI Cards
-    document.getElementById('kpi-reviews-val').textContent = curM.revCount;
-    document.getElementById('kpi-reviews-delta').innerHTML = formatDeltaHTML(curM.revCount, prevM.revCount);
-    document.getElementById('kpi-reviews-prev').textContent = `vs. ${prevM.revCount} ${modeText}`;
+      totCurRev += c.revCount;
+      totPrevRev += p.revCount;
+      totCurRep += c.repCount;
+      totPrevRep += p.repCount;
+      totCurFive += c.fiveStarCount;
+      totPrevFive += p.fiveStarCount;
 
-    document.getElementById('kpi-replies-val').textContent = curM.repCount;
-    document.getElementById('kpi-replies-delta').innerHTML = formatDeltaHTML(curM.repCount, prevM.repCount);
-    document.getElementById('kpi-replies-prev').textContent = `vs. ${prevM.repCount} ${modeText}`;
+      if (c.avgRating !== null) curRatingWeighted += c.avgRating * c.revCount;
+      if (p.avgRating !== null) prevRatingWeighted += p.avgRating * p.revCount;
+      if (c.replyRate !== null) { curRateSum += c.replyRate; curRateCount++; }
+      if (p.replyRate !== null) { prevRateSum += p.replyRate; prevRateCount++; }
 
-    document.getElementById('kpi-rate-val').textContent = curM.replyRate !== null ? `${curM.replyRate}%` : '—';
-    document.getElementById('kpi-rate-delta').innerHTML = formatDeltaHTML(curM.replyRate, prevM.replyRate);
-    document.getElementById('kpi-rate-prev').textContent = `vs. ${prevM.replyRate !== null ? `${prevM.replyRate}%` : '—'} ${modeText}`;
+      return { loc, c, p };
+    });
 
-    document.getElementById('kpi-rating-val').textContent = curM.avgRating !== null ? curM.avgRating.toFixed(1) : '—';
-    document.getElementById('kpi-rating-delta').innerHTML = formatDeltaHTML(curM.avgRating, prevM.avgRating, true);
-    document.getElementById('kpi-rating-prev').textContent = `vs. ${prevM.avgRating !== null ? prevM.avgRating.toFixed(1) : '—'} ${modeText}`;
+    const aggCurRate = curRateCount > 0 ? Math.round(curRateSum / curRateCount) : null;
+    const aggPrevRate = prevRateCount > 0 ? Math.round(prevRateSum / prevRateCount) : null;
+    const aggCurRating = totCurRev > 0 ? curRatingWeighted / totCurRev : null;
+    const aggPrevRating = totPrevRev > 0 ? prevRatingWeighted / totPrevRev : null;
 
-    document.getElementById('kpi-five-val').textContent = curM.fiveStarCount;
-    document.getElementById('kpi-five-delta').innerHTML = formatDeltaHTML(curM.fiveStarCount, prevM.fiveStarCount);
-    document.getElementById('kpi-five-prev').textContent = `vs. ${prevM.fiveStarCount} ${modeText}`;
+    document.getElementById('kpi-reviews-val').textContent = totCurRev.toLocaleString('en-IN');
+    document.getElementById('kpi-reviews-delta').innerHTML = formatDeltaHTML(totCurRev, totPrevRev);
+    document.getElementById('kpi-reviews-prev').textContent = `vs. ${totPrevRev.toLocaleString('en-IN')} ${modeText}`;
 
-    // Location Comparison Rows
+    document.getElementById('kpi-replies-val').textContent = totCurRep.toLocaleString('en-IN');
+    document.getElementById('kpi-replies-delta').innerHTML = formatDeltaHTML(totCurRep, totPrevRep);
+    document.getElementById('kpi-replies-prev').textContent = `vs. ${totPrevRep.toLocaleString('en-IN')} ${modeText}`;
+
+    document.getElementById('kpi-rate-val').textContent = aggCurRate !== null ? `${aggCurRate}%` : '—';
+    document.getElementById('kpi-rate-delta').innerHTML = formatDeltaHTML(aggCurRate, aggPrevRate);
+    document.getElementById('kpi-rate-prev').textContent = `vs. ${aggPrevRate !== null ? `${aggPrevRate}%` : '—'} ${modeText}`;
+
+    document.getElementById('kpi-rating-val').textContent = aggCurRating !== null ? aggCurRating.toFixed(1) : '—';
+    document.getElementById('kpi-rating-delta').innerHTML = formatDeltaHTML(aggCurRating, aggPrevRating, true);
+    document.getElementById('kpi-rating-prev').textContent = `vs. ${aggPrevRating !== null ? aggPrevRating.toFixed(1) : '—'} ${modeText}`;
+
+    document.getElementById('kpi-five-val').textContent = totCurFive.toLocaleString('en-IN');
+    document.getElementById('kpi-five-delta').innerHTML = formatDeltaHTML(totCurFive, totPrevFive);
+    document.getElementById('kpi-five-prev').textContent = `vs. ${totPrevFive.toLocaleString('en-IN')} ${modeText}`;
+
+    // Filter + Sort + Paginate Location Table
     if (!cmpTbodyEl) return;
-    if (activeLocs.length === 0) {
-      cmpTbodyEl.innerHTML = `<tr><td colspan="5" class="py-6 px-4 text-center text-xs text-slate-400">Select at least one location below to compare metrics.</td></tr>`;
+    const query = state.cmpSearch.trim().toLowerCase();
+    let filtered = query
+      ? locationRows.filter((r) => r.loc.name.toLowerCase().includes(query))
+      : locationRows;
+
+    filtered.sort((a, b) => {
+      if (state.cmpSort === 'reviews_asc') return a.c.revCount - b.c.revCount;
+      if (state.cmpSort === 'rate_desc') return (b.c.replyRate ?? -1) - (a.c.replyRate ?? -1);
+      if (state.cmpSort === 'rate_asc') return (a.c.replyRate ?? 999) - (b.c.replyRate ?? 999);
+      if (state.cmpSort === 'rating_desc') return (b.c.avgRating ?? -1) - (a.c.avgRating ?? -1);
+      if (state.cmpSort === 'name_asc') return a.loc.name.localeCompare(b.loc.name);
+      return b.c.revCount - a.c.revCount;
+    });
+
+    const totalRows = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
+    if (state.cmpPage > totalPages) state.cmpPage = totalPages;
+
+    const startIdx = (state.cmpPage - 1) * PAGE_SIZE;
+    const pageSlice = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+    if (cmpPageInfoEl) {
+      cmpPageInfoEl.textContent =
+        totalRows === 0
+          ? 'Showing 0 locations'
+          : `Showing ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, totalRows)} of ${totalRows}`;
+    }
+    if (cmpPrevPageBtn) cmpPrevPageBtn.disabled = state.cmpPage <= 1;
+    if (cmpNextPageBtn) cmpNextPageBtn.disabled = state.cmpPage >= totalPages;
+
+    if (pageSlice.length === 0) {
+      cmpTbodyEl.innerHTML = `<tr><td colspan="5" class="py-6 px-4 text-center text-xs text-slate-400">No matching locations found.</td></tr>`;
       return;
     }
 
-    cmpTbodyEl.innerHTML = activeLocs
-      .map((loc) => {
-        const c = computeWindowMetrics(loc.reviews, curStart, curEnd);
-        const p = computeWindowMetrics(loc.reviews, prevStart, prevEnd);
-        return `
-          <tr class="hover:bg-slate-50/70">
-            <td class="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">${loc.name}</td>
-            <td class="py-3.5 px-4 whitespace-nowrap">
-              <div class="text-slate-700 font-medium">${p.revCount} → <strong class="text-slate-900">${c.revCount}</strong></div>
-              <div class="text-[11px] font-bold">${formatDeltaHTML(c.revCount, p.revCount)}</div>
-            </td>
-            <td class="py-3.5 px-4 whitespace-nowrap">
-              <div class="text-slate-700 font-medium">${p.repCount} → <strong class="text-slate-900">${c.repCount}</strong></div>
-              <div class="text-[11px] font-bold">${formatDeltaHTML(c.repCount, p.repCount)}</div>
-            </td>
-            <td class="py-3.5 px-4 whitespace-nowrap">
-              <div class="text-slate-700 font-medium">${p.replyRate !== null ? `${p.replyRate}%` : '—'} → <strong class="text-slate-900">${c.replyRate !== null ? `${c.replyRate}%` : '—'}</strong></div>
-              <div class="text-[11px] font-bold">${formatDeltaHTML(c.replyRate, p.replyRate)}</div>
-            </td>
-            <td class="py-3.5 px-4 whitespace-nowrap">
-              <div class="text-slate-700 font-medium">${p.avgRating !== null ? p.avgRating.toFixed(1) : '—'} → <strong class="text-slate-900">${c.avgRating !== null ? c.avgRating.toFixed(1) : '—'}</strong></div>
-              <div class="text-[11px] font-bold">${formatDeltaHTML(c.avgRating, p.avgRating, true)}</div>
-            </td>
-          </tr>
-        `;
-      })
+    cmpTbodyEl.innerHTML = pageSlice
+      .map(({ loc, c, p }) => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3.5 px-4 font-semibold text-slate-900">${loc.name}</td>
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <div class="text-slate-700 font-medium">${p.revCount} → <strong class="text-slate-900">${c.revCount}</strong></div>
+            <div class="text-[11px] font-bold">${formatDeltaHTML(c.revCount, p.revCount)}</div>
+          </td>
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <div class="text-slate-700 font-medium">${p.repCount} → <strong class="text-slate-900">${c.repCount}</strong></div>
+            <div class="text-[11px] font-bold">${formatDeltaHTML(c.repCount, p.repCount)}</div>
+          </td>
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <div class="text-slate-700 font-medium">${p.replyRate !== null ? `${p.replyRate}%` : '—'} → <strong class="text-slate-900">${c.replyRate !== null ? `${c.replyRate}%` : '—'}</strong></div>
+            <div class="text-[11px] font-bold">${formatDeltaHTML(c.replyRate, p.replyRate)}</div>
+          </td>
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <div class="text-slate-700 font-medium">${p.avgRating !== null ? p.avgRating.toFixed(1) : '—'} → <strong class="text-slate-900">${c.avgRating !== null ? c.avgRating.toFixed(1) : '—'}</strong></div>
+            <div class="text-[11px] font-bold">${formatDeltaHTML(c.avgRating, p.avgRating, true)}</div>
+          </td>
+        </tr>
+      `)
       .join('');
   }
 
@@ -283,7 +360,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const yearsBack = range === '6m' ? 1 : range === '12m' ? 2 : 4;
       for (let y = currentYear - yearsBack; y <= currentYear; y++) {
         buckets.push({
-          key: String(y),
           label: String(y),
           start: new Date(y, 0, 1, 0, 0, 0, 0).getTime(),
           end: new Date(y, 11, 31, 23, 59, 59, 999).getTime()
@@ -297,7 +373,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
       buckets.push({
-        key: `${d.getFullYear()}-${d.getMonth()}`,
         label: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
         start: d.getTime(),
         end: end.getTime()
@@ -306,28 +381,57 @@ document.addEventListener('DOMContentLoaded', () => {
     return buckets;
   }
 
+  function renderLocationCheckboxes() {
+    if (!trendLocListEl) return;
+    if (trendLocCounterEl) trendLocCounterEl.textContent = `${state.selectedLocationIds.size} of ${state.locations.length}`;
+
+    const q = state.trendLocSearch.trim().toLowerCase();
+    const visibleLocs = q
+      ? state.locations.filter((l) => l.name.toLowerCase().includes(q))
+      : state.locations;
+
+    trendLocListEl.innerHTML = visibleLocs
+      .map((loc) => {
+        const checked = state.selectedLocationIds.has(loc.id) ? 'checked' : '';
+        return `
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer select-none truncate">
+            <input type="checkbox" data-loc-check="${loc.id}" ${checked} class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0">
+            <span class="truncate">${loc.name}</span>
+          </label>
+        `;
+      })
+      .join('');
+
+    trendLocListEl.querySelectorAll('[data-loc-check]').forEach((cb) => {
+      cb.addEventListener('change', (e) => {
+        const id = e.target.dataset.locCheck;
+        if (e.target.checked) state.selectedLocationIds.add(id);
+        else state.selectedLocationIds.delete(id);
+        state.cmpPage = 1;
+        renderAllSections();
+      });
+    });
+  }
+
   function renderTrendsSection() {
     if (!trendBarsEl) return;
 
     const buckets = buildTimeBuckets(state.trendGranularity, state.trendRange);
-    const activeLocs = state.locations.filter((l) => state.selectedLocationIds.has(l.id));
-    const reviews = activeLocs.flatMap((l) => l.reviews);
+    const activeLocs = getSelectedLocations();
 
     const series = buckets.map((b) => {
       let revCount = 0;
       let repCount = 0;
 
-      for (const r of reviews) {
-        const ct = r.createTime || r.updateTime;
-        if (ct) {
-          const t = new Date(ct).getTime();
-          if (!Number.isNaN(t) && t >= b.start && t <= b.end) revCount++;
-        }
-        if (r.reply) {
-          const rt = r.replyTime || r.updateTime || r.createTime;
-          if (rt) {
-            const t = new Date(rt).getTime();
-            if (!Number.isNaN(t) && t >= b.start && t <= b.end) repCount++;
+      for (const loc of activeLocs) {
+        for (const r of loc.reviews) {
+          if (r.createTime) {
+            const t = new Date(r.createTime).getTime();
+            if (!Number.isNaN(t) && t >= b.start && t <= b.end) revCount++;
+          }
+          if (r.replyTime) {
+            const rt = new Date(r.replyTime).getTime();
+            if (!Number.isNaN(rt) && rt >= b.start && rt <= b.end) repCount++;
           }
         }
       }
@@ -364,122 +468,89 @@ document.addEventListener('DOMContentLoaded', () => {
 
     trendBarsEl.querySelectorAll('.trend-bar-col').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const lbl = btn.dataset.bucketLabel;
-        const rev = btn.dataset.bucketRev;
-        const rep = btn.dataset.bucketRep;
         if (trendInfoEl) {
-          trendInfoEl.innerHTML = `<strong class="text-slate-900">${lbl}</strong> · Reviews: <strong class="text-blue-600">${rev}</strong> · Replies: <strong class="text-emerald-600">${rep}</strong>`;
+          trendInfoEl.innerHTML = `<strong class="text-slate-900">${btn.dataset.bucketLabel}</strong> · Reviews: <strong class="text-blue-600">${btn.dataset.bucketRev}</strong> · Replies: <strong class="text-emerald-600">${btn.dataset.bucketRep}</strong>`;
         }
       });
     });
 
-    // Render location checkboxes
-    if (trendLocListEl) {
-      trendLocListEl.innerHTML = state.locations
-        .map((loc) => {
-          const checked = state.selectedLocationIds.has(loc.id) ? 'checked' : '';
-          return `
-            <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-800 cursor-pointer select-none">
-              <input type="checkbox" data-loc-check="${loc.id}" ${checked} class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-              <span>${loc.name}</span>
-            </label>
-          `;
-        })
-        .join('');
-
-      trendLocListEl.querySelectorAll('[data-loc-check]').forEach((cb) => {
-        cb.addEventListener('change', (e) => {
-          const id = e.target.dataset.locCheck;
-          if (e.target.checked) state.selectedLocationIds.add(id);
-          else state.selectedLocationIds.delete(id);
-          renderAllSections();
-        });
-      });
-    }
+    renderLocationCheckboxes();
   }
 
   function renderBreakdownSection() {
     if (!bdTheadEl || !bdTbodyEl || !bdTfootEl) return;
 
     const buckets = buildTimeBuckets(state.bdGranularity, state.bdRange);
-    const activeLocs = state.locations.filter((l) => state.selectedLocationIds.has(l.id));
+    const activeLocs = getSelectedLocations();
     const periodColLabel = state.bdGranularity === 'yearly' ? 'YEAR' : 'MONTH';
+
+    // Show Top 5 locations by total reviews as columns + Franchise Total so 450 locations never overflow horizontally
+    const topLocs = [...activeLocs]
+      .sort((a, b) => b.reviews.length - a.reviews.length)
+      .slice(0, 5);
 
     bdTheadEl.innerHTML = `
       <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
         <th class="py-3 px-4">${periodColLabel}</th>
-        ${activeLocs.map((l) => `<th class="py-3 px-4 text-right">${l.name}</th>`).join('')}
-        <th class="py-3 px-4 text-right">TOTAL</th>
+        ${topLocs.map((l) => `<th class="py-3 px-4 text-right truncate max-w-[140px]">${l.name}</th>`).join('')}
+        <th class="py-3 px-4 text-right text-blue-700">ALL SELECTED (${activeLocs.length})</th>
       </tr>
     `;
 
     const rowsData = buckets.map((b) => {
-      const perLoc = activeLocs.map((loc) => {
-        const m = computeWindowMetrics(loc.reviews, new Date(b.start), new Date(b.end));
+      const start = new Date(b.start);
+      const end = new Date(b.end);
+
+      const topVals = topLocs.map((loc) => {
+        const m = computeWindowMetrics(loc.reviews, start, end);
         if (state.bdMetric === 'replies') return m.repCount;
         if (state.bdMetric === 'rating') return m.avgRating;
         return m.revCount;
       });
 
-      let rowTotal = 0;
+      let allVal = 0;
       if (state.bdMetric === 'rating') {
-        const valid = perLoc.filter((v) => v !== null);
-        rowTotal = valid.length > 0 ? valid.reduce((a, c) => a + c, 0) / valid.length : null;
+        let sum = 0, cnt = 0;
+        for (const loc of activeLocs) {
+          const m = computeWindowMetrics(loc.reviews, start, end);
+          if (m.avgRating !== null) { sum += m.avgRating * m.revCount; cnt += m.revCount; }
+        }
+        allVal = cnt > 0 ? sum / cnt : null;
       } else {
-        rowTotal = perLoc.reduce((a, c) => a + (c || 0), 0);
+        for (const loc of activeLocs) {
+          const m = computeWindowMetrics(loc.reviews, start, end);
+          allVal += state.bdMetric === 'replies' ? m.repCount : m.revCount;
+        }
       }
 
-      return { label: b.label, perLoc, rowTotal };
+      return { label: b.label, topVals, allVal };
     });
 
-    const maxRowVal = Math.max(
-      1,
-      ...rowsData.map((r) => (typeof r.rowTotal === 'number' ? r.rowTotal : 0))
-    );
+    const maxAll = Math.max(1, ...rowsData.map((r) => (typeof r.allVal === 'number' ? r.allVal : 0)));
 
     bdTbodyEl.innerHTML = rowsData
       .map((row) => {
-        const pct =
-          typeof row.rowTotal === 'number' && row.rowTotal > 0
-            ? Math.min(100, Math.round((row.rowTotal / maxRowVal) * 100))
-            : 0;
-
+        const pct = typeof row.allVal === 'number' && row.allVal > 0 ? Math.min(100, Math.round((row.allVal / maxAll) * 100)) : 0;
         return `
           <tr>
             <td class="py-3 px-4 text-slate-700 font-medium whitespace-nowrap">${row.label}</td>
-            ${row.perLoc
+            ${row.topVals
               .map((val) => {
-                const display =
-                  state.bdMetric === 'rating'
-                    ? val !== null
-                      ? val.toFixed(1)
-                      : '—'
-                    : val || 0;
-                return `
-                  <td class="py-3 px-4 text-right font-semibold text-slate-800 relative">
-                    <div class="absolute inset-y-1 right-0 bg-blue-100/75 rounded-l-md pointer-events-none" style="width: ${pct}%"></div>
-                    <span class="relative z-10">${display}</span>
-                  </td>
-                `;
+                const display = state.bdMetric === 'rating' ? (val !== null ? val.toFixed(1) : '—') : val || 0;
+                return `<td class="py-3 px-4 text-right text-slate-700">${display}</td>`;
               })
               .join('')}
-            <td class="py-3 px-4 text-right font-bold text-slate-900">
-              ${
-                state.bdMetric === 'rating'
-                  ? row.rowTotal !== null
-                    ? row.rowTotal.toFixed(1)
-                    : '—'
-                  : row.rowTotal
-              }
+            <td class="py-3 px-4 text-right font-bold text-slate-900 relative">
+              <div class="absolute inset-y-1 right-0 bg-blue-100/80 rounded-l-md pointer-events-none" style="width: ${pct}%"></div>
+              <span class="relative z-10">${state.bdMetric === 'rating' ? (row.allVal !== null ? row.allVal.toFixed(1) : '—') : row.allVal}</span>
             </td>
           </tr>
         `;
       })
       .join('');
 
-    // Grand Total Footer
-    const colTotals = activeLocs.map((_, idx) => {
-      const vals = rowsData.map((r) => r.perLoc[idx]).filter((v) => v !== null);
+    const topColTotals = topLocs.map((_, idx) => {
+      const vals = rowsData.map((r) => r.topVals[idx]).filter((v) => v !== null);
       if (state.bdMetric === 'rating') {
         return vals.length > 0 ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '—';
       }
@@ -489,16 +560,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const grandTotal =
       state.bdMetric === 'rating'
         ? (() => {
-            const valid = rowsData.map((r) => r.rowTotal).filter((v) => v !== null);
+            const valid = rowsData.map((r) => r.allVal).filter((v) => v !== null);
             return valid.length > 0 ? (valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(1) : '—';
           })()
-        : rowsData.reduce((a, r) => a + (r.rowTotal || 0), 0);
+        : rowsData.reduce((a, r) => a + (r.allVal || 0), 0);
 
     bdTfootEl.innerHTML = `
       <tr>
         <td class="py-3.5 px-4">Grand Total</td>
-        ${colTotals.map((t) => `<td class="py-3.5 px-4 text-right">${t}</td>`).join('')}
-        <td class="py-3.5 px-4 text-right">${grandTotal}</td>
+        ${topColTotals.map((t) => `<td class="py-3.5 px-4 text-right">${t}</td>`).join('')}
+        <td class="py-3.5 px-4 text-right text-blue-700">${grandTotal}</td>
       </tr>
     `;
   }
@@ -518,27 +589,64 @@ document.addEventListener('DOMContentLoaded', () => {
     URL.revokeObjectURL(url);
   }
 
+  function exportCompareAllLocationsCSV() {
+    const { curStart, curEnd, prevStart, prevEnd } = getPeriodRanges();
+    const activeLocs = getSelectedLocations();
+    const rows = [[
+      'Location Name',
+      'Location ID',
+      'Current Reviews',
+      'Previous Reviews',
+      'Current Replies',
+      'Previous Replies',
+      'Current Reply Rate (%)',
+      'Current Avg Rating'
+    ]];
+
+    for (const loc of activeLocs) {
+      const c = computeWindowMetrics(loc.reviews, curStart, curEnd);
+      const p = computeWindowMetrics(loc.reviews, prevStart, prevEnd);
+      rows.push([
+        loc.name,
+        loc.id,
+        c.revCount,
+        p.revCount,
+        c.repCount,
+        p.repCount,
+        c.replyRate ?? '',
+        c.avgRating !== null ? c.avgRating.toFixed(1) : ''
+      ]);
+    }
+    downloadCSV(`sjbs-franchise-comparison-${state.cmpStart}-to-${state.cmpEnd}.csv`, rows);
+  }
+
   function exportTrendsCSV() {
     const buckets = buildTimeBuckets(state.trendGranularity, state.trendRange);
-    const activeLocs = state.locations.filter((l) => state.selectedLocationIds.has(l.id));
-    const reviews = activeLocs.flatMap((l) => l.reviews);
+    const activeLocs = getSelectedLocations();
+    const rows = [['Period', 'Total Reviews', 'Total Replies']];
 
-    const rows = [['Period', 'Reviews', 'Replies']];
     for (const b of buckets) {
-      const m = computeWindowMetrics(reviews, new Date(b.start), new Date(b.end));
-      rows.push([b.label, m.revCount, m.repCount]);
+      let rev = 0, rep = 0;
+      for (const loc of activeLocs) {
+        const m = computeWindowMetrics(loc.reviews, new Date(b.start), new Date(b.end));
+        rev += m.revCount;
+        rep += m.repCount;
+      }
+      rows.push([b.label, rev, rep]);
     }
-    downloadCSV(`sjbs-trends-${state.trendGranularity}.csv`, rows);
+    downloadCSV(`sjbs-franchise-trends-${state.trendGranularity}.csv`, rows);
   }
 
   function exportBreakdownCSV() {
     const buckets = buildTimeBuckets(state.bdGranularity, state.bdRange);
-    const activeLocs = state.locations.filter((l) => state.selectedLocationIds.has(l.id));
-    const rows = [['Period', ...activeLocs.map((l) => l.name), 'Total']];
+    const activeLocs = getSelectedLocations();
+    const rows = [['Period', ...activeLocs.map((l) => l.name), 'Franchise Total']];
 
     for (const b of buckets) {
+      const start = new Date(b.start);
+      const end = new Date(b.end);
       const perLoc = activeLocs.map((loc) => {
-        const m = computeWindowMetrics(loc.reviews, new Date(b.start), new Date(b.end));
+        const m = computeWindowMetrics(loc.reviews, start, end);
         if (state.bdMetric === 'replies') return m.repCount;
         if (state.bdMetric === 'rating') return m.avgRating !== null ? m.avgRating.toFixed(1) : '';
         return m.revCount;
@@ -549,7 +657,7 @@ document.addEventListener('DOMContentLoaded', () => {
           : perLoc.reduce((a, c) => a + (Number(c) || 0), 0);
       rows.push([b.label, ...perLoc, total]);
     }
-    downloadCSV(`sjbs-breakdown-${state.bdMetric}.csv`, rows);
+    downloadCSV(`sjbs-franchise-breakdown-${state.bdMetric}.csv`, rows);
   }
 
   function renderAllSections() {
@@ -559,40 +667,56 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function bindEvents() {
-    if (cmpPresetEl) {
-      cmpPresetEl.addEventListener('change', (e) => {
-        state.cmpPreset = e.target.value;
-        applyPresetDates(state.cmpPreset);
+    refreshBtn?.addEventListener('click', () => loadFranchiseAnalytics(true));
+
+    cmpPresetEl?.addEventListener('change', (e) => {
+      state.cmpPreset = e.target.value;
+      applyPresetDates(state.cmpPreset);
+      renderCompareSection();
+    });
+    cmpStartEl?.addEventListener('change', (e) => {
+      state.cmpStart = e.target.value;
+      state.cmpPreset = 'custom';
+      if (cmpPresetEl) cmpPresetEl.value = 'custom';
+      renderCompareSection();
+    });
+    cmpEndEl?.addEventListener('change', (e) => {
+      state.cmpEnd = e.target.value;
+      state.cmpPreset = 'custom';
+      if (cmpPresetEl) cmpPresetEl.value = 'custom';
+      renderCompareSection();
+    });
+    cmpModeEl?.addEventListener('change', (e) => {
+      state.cmpMode = e.target.value;
+      renderCompareSection();
+    });
+
+    cmpSearchEl?.addEventListener('input', (e) => {
+      state.cmpSearch = e.target.value;
+      state.cmpPage = 1;
+      renderCompareSection();
+    });
+    cmpSortEl?.addEventListener('change', (e) => {
+      state.cmpSort = e.target.value;
+      state.cmpPage = 1;
+      renderCompareSection();
+    });
+    cmpPrevPageBtn?.addEventListener('click', () => {
+      if (state.cmpPage > 1) {
+        state.cmpPage--;
         renderCompareSection();
-      });
-    }
-    if (cmpStartEl) {
-      cmpStartEl.addEventListener('change', (e) => {
-        state.cmpStart = e.target.value;
-        state.cmpPreset = 'custom';
-        if (cmpPresetEl) cmpPresetEl.value = 'custom';
-        renderCompareSection();
-      });
-    }
-    if (cmpEndEl) {
-      cmpEndEl.addEventListener('change', (e) => {
-        state.cmpEnd = e.target.value;
-        state.cmpPreset = 'custom';
-        if (cmpPresetEl) cmpPresetEl.value = 'custom';
-        renderCompareSection();
-      });
-    }
-    if (cmpModeEl) {
-      cmpModeEl.addEventListener('change', (e) => {
-        state.cmpMode = e.target.value;
-        renderCompareSection();
-      });
-    }
+      }
+    });
+    cmpNextPageBtn?.addEventListener('click', () => {
+      state.cmpPage++;
+      renderCompareSection();
+    });
 
     document.getElementById('cmp-save-filters')?.addEventListener('click', (e) => saveFilters(e.currentTarget));
     document.getElementById('trend-save-filters')?.addEventListener('click', (e) => saveFilters(e.currentTarget));
     document.getElementById('bd-save-filters')?.addEventListener('click', (e) => saveFilters(e.currentTarget));
 
+    document.getElementById('cmp-export-btn')?.addEventListener('click', exportCompareAllLocationsCSV);
     document.getElementById('trend-export-btn')?.addEventListener('click', exportTrendsCSV);
     document.getElementById('bd-export-btn')?.addEventListener('click', exportBreakdownCSV);
 
@@ -609,20 +733,25 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    if (trendRangeEl) {
-      trendRangeEl.addEventListener('change', (e) => {
-        state.trendRange = e.target.value;
-        renderTrendsSection();
-      });
-    }
+    trendRangeEl?.addEventListener('change', (e) => {
+      state.trendRange = e.target.value;
+      renderTrendsSection();
+    });
+
+    trendLocSearchEl?.addEventListener('input', (e) => {
+      state.trendLocSearch = e.target.value;
+      renderLocationCheckboxes();
+    });
 
     document.getElementById('trend-select-all')?.addEventListener('click', () => {
       state.locations.forEach((l) => state.selectedLocationIds.add(l.id));
+      state.cmpPage = 1;
       renderAllSections();
     });
 
     document.getElementById('trend-clear-all')?.addEventListener('click', () => {
       state.selectedLocationIds.clear();
+      state.cmpPage = 1;
       renderAllSections();
     });
 
@@ -652,64 +781,49 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    if (bdRangeEl) {
-      bdRangeEl.addEventListener('change', (e) => {
-        state.bdRange = e.target.value;
-        renderBreakdownSection();
-      });
-    }
-
-    window.addEventListener('sjbs_business_changed', () => {
-      const activeId = localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID);
-      if (activeId && state.locations.some((l) => l.id === activeId)) {
-        state.selectedLocationIds = new Set([activeId]);
-        renderAllSections();
-      }
+    bdRangeEl?.addEventListener('change', (e) => {
+      state.bdRange = e.target.value;
+      renderBreakdownSection();
     });
   }
 
-  async function initAnalytics() {
-    loadSavedFilters();
-    bindEvents();
+  async function loadFranchiseAnalytics(forceRefresh = false) {
+    if (syncStatusEl) syncStatusEl.textContent = 'Syncing all locations...';
+    if (refreshBtn) refreshBtn.disabled = true;
 
     try {
-      const bizRes = await fetch(`${CONFIG.API_BASE_URL}/api/businesses?userId=${encodeURIComponent(userId)}`);
-      const businesses = bizRes.ok ? await bizRes.json() : [];
-
-      const activeId = localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID);
-
-      const loadedLocations = await Promise.all(
-        (businesses || []).map(async (biz) => {
-          try {
-            const revRes = await fetch(
-              `${CONFIG.API_BASE_URL}/api/reviews/all?userId=${encodeURIComponent(userId)}&businessId=${encodeURIComponent(biz.id)}&t=${Date.now()}`,
-              { headers: { 'Cache-Control': 'no-cache' } }
-            );
-            const revData = revRes.ok ? await revRes.json() : { reviews: [] };
-            return {
-              id: biz.id,
-              name: biz.name || 'Business Location',
-              reviews: Array.isArray(revData.reviews) ? revData.reviews : []
-            };
-          } catch (_) {
-            return { id: biz.id, name: biz.name || 'Business Location', reviews: [] };
-          }
-        })
+      const res = await fetch(
+        `${CONFIG.API_BASE_URL}/api/analytics/franchise?userId=${encodeURIComponent(userId)}&refresh=${forceRefresh}&t=${Date.now()}`,
+        { headers: { 'Cache-Control': 'no-cache' } }
       );
+      if (!res.ok) throw new Error('Failed to load franchise analytics');
 
-      state.locations = loadedLocations;
+      const data = await res.json();
+      state.locations = Array.isArray(data.locations) ? data.locations : [];
 
-      if (activeId && loadedLocations.some((l) => l.id === activeId)) {
-        state.selectedLocationIds = new Set([activeId]);
-      } else {
-        loadedLocations.forEach((l) => state.selectedLocationIds.add(l.id));
+      // Select all locations by default so franchise owner sees everything in one place
+      state.selectedLocationIds = new Set(state.locations.map((l) => l.id));
+
+      if (subtitleEl) {
+        subtitleEl.textContent = `Aggregated performance across ${state.locations.length} connected ${state.locations.length === 1 ? 'location' : 'locations'}.`;
+      }
+      if (syncStatusEl) {
+        const timeStr = data.syncedAt
+          ? new Date(data.syncedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+          : 'now';
+        syncStatusEl.textContent = `Synced ${timeStr}`;
       }
 
       renderAllSections();
     } catch (err) {
-      console.error('Error loading analytics:', err);
+      console.error('Franchise analytics error:', err);
+      if (syncStatusEl) syncStatusEl.textContent = 'Sync failed';
+    } finally {
+      if (refreshBtn) refreshBtn.disabled = false;
     }
   }
 
-  setTimeout(initAnalytics, 250);
+  loadSavedFilters();
+  bindEvents();
+  setTimeout(() => loadFranchiseAnalytics(false), 250);
 });
