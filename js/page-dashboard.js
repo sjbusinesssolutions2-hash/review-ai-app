@@ -78,24 +78,20 @@ document.addEventListener('DOMContentLoaded', () => {
     let weekReplies = 0;
 
     for (const r of reviews) {
-      const revDate = r.createTime || r.updateTime;
-      if (revDate) {
-        const ct = new Date(revDate);
+      if (r.createTime) {
+        const ct = new Date(r.createTime);
         if (!Number.isNaN(ct.getTime()) && ct.getTime() >= startWindow) {
           const dayIdx = Math.min(6, Math.max(0, Math.floor((ct.getTime() - startWindow) / 86400000)));
           days[dayIdx].reviewCount++;
           weekReviews++;
         }
       }
-      if (r.reply) {
-        const repDate = r.replyUpdatedAt || r.updateTime || r.createTime;
-        if (repDate) {
-          const rt = new Date(repDate);
-          if (!Number.isNaN(rt.getTime()) && rt.getTime() >= startWindow) {
-            const dayIdx = Math.min(6, Math.max(0, Math.floor((rt.getTime() - startWindow) / 86400000)));
-            days[dayIdx].replyCount++;
-            weekReplies++;
-          }
+      if (r.reply && r.replyTime) {
+        const rt = new Date(r.replyTime);
+        if (!Number.isNaN(rt.getTime()) && rt.getTime() >= startWindow) {
+          const dayIdx = Math.min(6, Math.max(0, Math.floor((rt.getTime() - startWindow) / 86400000)));
+          days[dayIdx].replyCount++;
+          weekReplies++;
         }
       }
     }
@@ -104,10 +100,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     weeklyChartEl.innerHTML = days
       .map((d) => {
-        const revH = d.reviewCount > 0 ? Math.max(14, Math.round((d.reviewCount / maxVal) * 76)) : 4;
-        const repH = d.replyCount > 0 ? Math.max(14, Math.round((d.replyCount / maxVal) * 76)) : 4;
+        const revH = d.reviewCount > 0 ? Math.max(16, Math.round((d.reviewCount / maxVal) * 76)) : 4;
+        const repH = d.replyCount > 0 ? Math.max(16, Math.round((d.replyCount / maxVal) * 76)) : 4;
+        const totalDay = d.reviewCount + d.replyCount;
         return `
           <div class="flex flex-col items-center justify-end h-full gap-1.5">
+            <span class="text-[10px] font-bold text-slate-500 h-3.5">${totalDay > 0 ? totalDay : ''}</span>
             <div class="flex items-end gap-1 h-20">
               <div title="${d.reviewCount} reviews" class="w-2.5 sm:w-3 rounded-t-sm bg-blue-500 transition-all" style="height: ${revH}px"></div>
               <div title="${d.replyCount} replies" class="w-2.5 sm:w-3 rounded-t-sm bg-amber-400 transition-all" style="height: ${repH}px"></div>
