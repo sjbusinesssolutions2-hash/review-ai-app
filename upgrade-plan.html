@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upgrade Plan — SJbs.AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/components.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <div id="navbar-mount"></div>
+
+  <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
+    <!-- Header -->
+    <div class="text-center mb-6">
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+        Upgrade to SJbs.AI PRO
+      </h1>
+      <p class="text-slate-600 mt-2 text-sm sm:text-base max-w-md mx-auto">
+        Reply from your dashboard, automate AI replies, and never miss a review.
+      </p>
+    </div>
+
+    <!-- Location Selector -->
+    <div class="bg-white border border-slate-200 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-sm">
+      <div>
+        <label for="upgrade-location-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Business Location
+        </label>
+        <p class="text-xs text-slate-400 mt-0.5">Plan applies per location</p>
+      </div>
+      <select id="upgrade-location-select" class="border border-slate-300 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 sm:min-w-[240px]">
+        <option value="">Loading locations...</option>
+      </select>
+    </div>
+
+    <!-- Monthly / Yearly Pill Toggle -->
+    <div class="flex justify-center mb-8">
+      <div class="inline-flex items-center bg-slate-200/80 p-1 rounded-full">
+        <button id="toggle-monthly" type="button" class="px-5 py-2 rounded-full text-sm font-semibold bg-white text-slate-900 shadow-sm transition">
+          Monthly
+        </button>
+        <button id="toggle-yearly" type="button" class="px-5 py-2 rounded-full text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+          Yearly
+        </button>
+      </div>
+    </div>
+
+    <!-- Plan Cards -->
+    <div class="space-y-6">
+      <!-- Base (Free) Card -->
+      <div id="base-card" class="bg-white border-2 border-blue-600 rounded-2xl p-6 shadow-sm transition">
+        <div class="flex items-center gap-2.5 mb-2">
+          <h2 class="text-lg font-bold text-slate-900">Base</h2>
+          <span id="base-current-badge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700">
+            Current
+          </span>
+        </div>
+
+        <div class="text-3xl font-extrabold text-slate-900 mb-5">Free</div>
+
+        <ul class="space-y-3 text-sm text-slate-700 mb-6">
+          <li class="flex items-center gap-3">
+            <i class="fa-regular fa-circle-check text-blue-600 text-base"></i>
+            <span>Google review sync &amp; dashboard view</span>
+          </li>
+          <li class="flex items-center gap-3">
+            <i class="fa-regular fa-circle-check text-blue-600 text-base"></i>
+            <span>Manual review replies from dashboard</span>
+          </li>
+          <li class="flex items-center gap-3">
+            <i class="fa-regular fa-circle-check text-blue-600 text-base"></i>
+            <span>Pay-as-you-go credit packs for past reviews</span>
+          </li>
+        </ul>
+
+        <button id="base-plan-btn" type="button" disabled class="w-full py-3 rounded-xl font-semibold text-sm bg-slate-100 text-slate-500 cursor-not-allowed">
+          Current plan
+        </button>
+      </div>
+
+      <!-- PRO Card -->
+      <div id="pro-card" class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm relative transition">
+        <span class="absolute -top-3 right-5 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-blue-600 text-white shadow-sm">
+          Most Popular
+        </span>
+
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-lg font-bold text-slate-900">PRO</h2>
+          <span id="pro-active-badge" class="hidden text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+            Active
+          </span>
+        </div>
+
+        <div class="mb-5">
+          <div class="flex items-baseline gap-1.5">
+            <span id="pro-price-amount" class="text-3xl sm:text-4xl font-extrabold text-slate-900">$35</span>
+            <span id="pro-price-period" class="text-sm font-medium text-slate-500">/mo</span>
+          </div>
+          <p id="pro-billing-subtext" class="text-sm text-slate-500 mt-1">
+            billed monthly
+          </p>
+        </div>
+
+        <ul class="space-y-3 text-sm text-slate-700 mb-6">
+          <li class="flex items-center gap-3">
+            <i class="fa-regular fa-circle-check text-blue-600 text-base"></i>
+            <span>Reply to reviews from your dashboard</span>
+          </li>
+          <li class="flex items-center gap-3">
+            <i class="fa-regular fa-circle-check text-blue-600 text-base"></i>
+            <span>AI-drafted &amp; automatic review replies (new reviews)</span>
+          </li>
+          <li class="flex items-center gap-3">
+            <i class="fa-regular fa-circle-check text-blue-600 text-base"></i>
+            <span>Critical low-rating review alerts by email</span>
+          </li>
+          <li class="flex items-center gap-3">
+            <i class="fa-regular fa-circle-check text-blue-600 text-base"></i>
+            <span>Automated Google Business Profile posting</span>
+          </li>
+        </ul>
+
+        <button id="get-pro-btn" type="button" class="w-full py-3.5 rounded-xl font-semibold text-sm bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm transition">
+          Get PRO
+        </button>
+      </div>
+    </div>
+
+    <!-- Footer Links -->
+    <div class="mt-8 text-center space-y-2 text-sm text-slate-600">
+      <p>
+        Have older unreplied reviews?
+        <a id="credits-page-link" href="credits.html" class="text-blue-600 font-semibold hover:underline">
+          Buy Reply Credits
+        </a>
+        for one-time backlog replies.
+      </p>
+      <p class="text-xs text-slate-500">
+        Running multiple locations?
+        <a href="mailto:sj.business.solutions.2@gmail.com" class="text-blue-600 hover:underline">Contact us</a>
+        for multi-location pricing.
+      </p>
+    </div>
+  </main>
+
+  <script src="js/page-upgrade-plan.js"></script>
+</body>
+</html>
