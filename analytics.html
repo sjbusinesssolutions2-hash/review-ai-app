@@ -22,26 +22,36 @@
 </head>
 <body class="min-h-screen bg-slate-50 flex flex-col selection:bg-blue-500 selection:text-white">
 
-  <!-- Component Containers -->
   <div id="header-container"></div>
   <div id="sidebar-container"></div>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
 
-    <!-- Page Header -->
-    <div class="space-y-1">
-      <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Analytics</h1>
-      <p class="text-xs sm:text-sm text-slate-500">
-        Reviews, reply velocity, and Google performance for the locations you select.
-      </p>
+    <!-- Header + Sync Bar -->
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="space-y-1">
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Analytics</h1>
+        <p id="analytics-subtitle" class="text-xs sm:text-sm text-slate-500">
+          Reviews, reply velocity, and Google performance across all locations.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="analytics-sync-status" class="text-[11px] text-slate-400">Syncing...</span>
+        <button id="analytics-refresh-btn" type="button" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition">
+          <i class="fa-solid fa-rotate text-[11px]"></i>
+          <span>Refresh</span>
+        </button>
+      </div>
     </div>
 
     <!-- Section 1: Compare -->
     <section class="space-y-4">
-      <h2 class="text-base sm:text-lg font-bold text-slate-900">Compare</h2>
+      <div class="flex items-center justify-between">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Compare</h2>
+        <span id="cmp-selected-count" class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">0 locations selected</span>
+      </div>
 
-      <!-- Filter Controls -->
       <div class="flex flex-wrap items-center gap-2.5">
         <select id="cmp-preset" class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
           <option value="mtd">Month to date</option>
@@ -68,21 +78,26 @@
 
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p id="cmp-prev-range-hint" class="text-xs text-slate-500">—</p>
-        <button id="cmp-save-filters" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition">
-          <i class="fa-regular fa-bookmark text-[11px]"></i>
-          <span>Save filters</span>
-        </button>
+        <div class="flex items-center gap-2">
+          <button id="cmp-save-filters" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition">
+            <i class="fa-regular fa-bookmark text-[11px]"></i>
+            <span>Save filters</span>
+          </button>
+          <button id="cmp-export-btn" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs transition">
+            <i class="fa-solid fa-download text-[11px]"></i>
+            <span>Export CSV</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Comparison Card + Location Table -->
+      <!-- Comparison Card + Paginated Location Table -->
       <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
         <div id="cmp-banner-label" class="bg-slate-50/90 border-b border-slate-200/80 px-4 py-2.5 text-xs font-medium text-slate-600">
-          Loading comparison range...
+          Loading franchise metrics...
         </div>
 
-        <!-- KPI Grid -->
+        <!-- Aggregate KPI Grid -->
         <div class="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <!-- Reviews -->
           <div class="border border-slate-200/90 rounded-xl p-3.5 space-y-1.5">
             <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
               <i class="fa-regular fa-star text-slate-400"></i>
@@ -95,7 +110,6 @@
             <div id="kpi-reviews-prev" class="text-[11px] text-slate-400">vs. 0 previous period</div>
           </div>
 
-          <!-- Replies Posted -->
           <div class="border border-slate-200/90 rounded-xl p-3.5 space-y-1.5">
             <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
               <i class="fa-solid fa-reply text-slate-400"></i>
@@ -108,7 +122,6 @@
             <div id="kpi-replies-prev" class="text-[11px] text-slate-400">vs. 0 previous period</div>
           </div>
 
-          <!-- Reply Rate -->
           <div class="border border-slate-200/90 rounded-xl p-3.5 space-y-1.5">
             <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
               <i class="fa-solid fa-percent text-slate-400"></i>
@@ -121,7 +134,6 @@
             <div id="kpi-rate-prev" class="text-[11px] text-slate-400">vs. — previous period</div>
           </div>
 
-          <!-- Avg Rating -->
           <div class="border border-slate-200/90 rounded-xl p-3.5 space-y-1.5">
             <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
               <i class="fa-solid fa-award text-slate-400"></i>
@@ -134,7 +146,6 @@
             <div id="kpi-rating-prev" class="text-[11px] text-slate-400">vs. — previous period</div>
           </div>
 
-          <!-- 5-Star Reviews -->
           <div class="border border-slate-200/90 rounded-xl p-3.5 space-y-1.5 col-span-2 sm:col-span-2">
             <div class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
               <i class="fa-solid fa-face-smile text-slate-400"></i>
@@ -148,7 +159,24 @@
           </div>
         </div>
 
-        <!-- Horizontal Scrollable Location Comparison Table -->
+        <!-- Search & Sort Controls for 450 Locations -->
+        <div class="border-t border-slate-200/80 px-4 py-3 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="relative flex-1 min-w-[200px]">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="cmp-table-search" placeholder="Search locations by name..." class="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+
+          <select id="cmp-table-sort" class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="reviews_desc">Sort: Most reviews</option>
+            <option value="reviews_asc">Sort: Fewest reviews</option>
+            <option value="rate_desc">Sort: Highest reply rate</option>
+            <option value="rate_asc">Sort: Lowest reply rate</option>
+            <option value="rating_desc">Sort: Highest rating</option>
+            <option value="name_asc">Sort: Name (A–Z)</option>
+          </select>
+        </div>
+
+        <!-- Location Comparison Table -->
         <div class="overflow-x-auto border-t border-slate-200/80">
           <table class="w-full text-left border-collapse min-w-[540px]">
             <thead>
@@ -160,10 +188,17 @@
                 <th class="py-3 px-4">Avg Rating</th>
               </tr>
             </thead>
-            <tbody id="cmp-location-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
-              <!-- Populated by JS -->
-            </tbody>
+            <tbody id="cmp-location-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
           </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div id="cmp-pagination-bar" class="border-t border-slate-200/80 px-4 py-2.5 bg-slate-50/70 flex items-center justify-between text-xs text-slate-500">
+          <span id="cmp-page-info">Showing 0–0 of 0</span>
+          <div class="flex items-center gap-2">
+            <button id="cmp-prev-page" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-semibold text-slate-700">Prev</button>
+            <button id="cmp-next-page" type="button" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-semibold text-slate-700">Next</button>
+          </div>
         </div>
       </div>
     </section>
@@ -218,35 +253,35 @@
           </div>
         </div>
 
-        <!-- Horizontal Scrollable Bar Chart -->
         <div class="overflow-x-auto pb-2">
-          <div id="trend-chart-bars" class="min-w-[520px] h-52 flex items-end gap-3 pt-6 px-2 border-b border-slate-200 relative">
-            <!-- Populated by JS -->
-          </div>
+          <div id="trend-chart-bars" class="min-w-[520px] h-52 flex items-end gap-3 pt-6 px-2 border-b border-slate-200 relative"></div>
         </div>
 
-        <!-- Locations in chart -->
-        <div class="pt-1 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-slate-800">Locations in chart</span>
+        <!-- Franchise Location Filter Box -->
+        <div class="pt-2 border-t border-slate-100 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">Locations included (<span id="trend-loc-counter">0</span>)</span>
             <div class="flex items-center gap-3 text-xs font-semibold text-blue-600">
               <button id="trend-select-all" type="button" class="hover:underline">Select all</button>
               <button id="trend-clear-all" type="button" class="hover:underline text-slate-500">Clear</button>
             </div>
           </div>
-          <div id="trend-locations-list" class="flex flex-wrap gap-3 pt-1">
-            <!-- Populated by JS -->
-          </div>
+
+          <input type="text" id="trend-loc-search" placeholder="Filter location checkboxes..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+
+          <div id="trend-locations-list" class="max-h-40 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 pr-1"></div>
         </div>
       </div>
     </section>
 
     <!-- Section 3: Breakdown -->
     <section class="space-y-4">
-      <h2 class="text-base sm:text-lg font-bold text-slate-900">Breakdown</h2>
+      <div class="flex items-center justify-between">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900">Breakdown</h2>
+        <span class="text-[11px] text-slate-400">Top 5 locations + Franchise Total (CSV exports all)</span>
+      </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <!-- Metric Pill Switcher -->
         <div class="inline-flex bg-slate-100 p-1 rounded-xl">
           <button data-bd-metric="reviews" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition">
             Reviews
@@ -259,7 +294,6 @@
           </button>
         </div>
 
-        <!-- Granularity Switcher -->
         <div class="inline-flex bg-slate-100 p-1 rounded-xl">
           <button data-bd-granularity="monthly" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition">
             Monthly
@@ -292,25 +326,17 @@
         </div>
       </div>
 
-      <!-- Breakdown Table -->
       <div class="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-x-auto">
-        <table class="w-full text-left border-collapse min-w-[440px]">
-          <thead id="bd-thead">
-            <!-- Populated by JS -->
-          </thead>
-          <tbody id="bd-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
-            <!-- Populated by JS -->
-          </tbody>
-          <tfoot id="bd-tfoot" class="bg-slate-50/90 border-t border-slate-200 font-bold text-xs sm:text-sm text-slate-900">
-            <!-- Populated by JS -->
-          </tfoot>
+        <table class="w-full text-left border-collapse min-w-[520px]">
+          <thead id="bd-thead"></thead>
+          <tbody id="bd-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+          <tfoot id="bd-tfoot" class="bg-slate-50/90 border-t border-slate-200 font-bold text-xs sm:text-sm text-slate-900"></tfoot>
         </table>
       </div>
     </section>
 
   </main>
 
-  <!-- Unified JS Scripts -->
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/navigation.js"></script>
