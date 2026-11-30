@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
       d.setDate(d.getDate() - i);
       days.push({
         date: d,
-        label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+        label: d.toLocaleDateString('en-US', { weekday: 'short' }),
         reviewCount: 0,
         replyCount: 0
       });
@@ -78,21 +78,24 @@ document.addEventListener('DOMContentLoaded', () => {
     let weekReplies = 0;
 
     for (const r of reviews) {
-      if (r.createTime) {
-        const ct = new Date(r.createTime);
+      const revDate = r.createTime || r.updateTime;
+      if (revDate) {
+        const ct = new Date(revDate);
         if (!Number.isNaN(ct.getTime()) && ct.getTime() >= startWindow) {
           const dayIdx = Math.min(6, Math.max(0, Math.floor((ct.getTime() - startWindow) / 86400000)));
           days[dayIdx].reviewCount++;
           weekReviews++;
         }
       }
-      const replyTime = r.reviewReply?.updateTime || r.replyTime;
-      if (replyTime) {
-        const rt = new Date(replyTime);
-        if (!Number.isNaN(rt.getTime()) && rt.getTime() >= startWindow) {
-          const dayIdx = Math.min(6, Math.max(0, Math.floor((rt.getTime() - startWindow) / 86400000)));
-          days[dayIdx].replyCount++;
-          weekReplies++;
+      if (r.reply) {
+        const repDate = r.replyUpdatedAt || r.updateTime || r.createTime;
+        if (repDate) {
+          const rt = new Date(repDate);
+          if (!Number.isNaN(rt.getTime()) && rt.getTime() >= startWindow) {
+            const dayIdx = Math.min(6, Math.max(0, Math.floor((rt.getTime() - startWindow) / 86400000)));
+            days[dayIdx].replyCount++;
+            weekReplies++;
+          }
         }
       }
     }
@@ -120,22 +123,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function fetchReviewsList(businessId) {
-    const endpoints = [
-      `${CONFIG.API_BASE_URL}/api/reviews/${encodeURIComponent(businessId)}?userId=${encodeURIComponent(userId)}&t=${Date.now()}`,
-      `${CONFIG.API_BASE_URL}/api/reviews?userId=${encodeURIComponent(userId)}&businessId=${encodeURIComponent(businessId)}&t=${Date.now()}`
-    ];
-
-    for (const url of endpoints) {
-      try {
-        const res = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } });
-        if (!res.ok) continue;
-        const data = await res.json();
-        if (Array.isArray(data)) return data;
-        if (Array.isArray(data.reviews)) return data.reviews;
-      } catch (_) {}
-    }
-    return [];
+  async function fetchReviewsPayload(businessId) {
+    const res = await fetch(
+      `${CONFIG.API_BASE_URL}/api/reviews/all?userId=${encodeURIComponent(userId)}&businessId=${encodeURIComponent(businessId)}&t=${Date.now()}`,
+      { headers: { 'Cache-Control': 'no-cache' } }
+    );
+    if (!res.ok) return { reviews: [], counts: null };
+    return res.json();
   }
 
   async function loadDashboard() {
@@ -154,12 +148,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     try {
-      const [statusRes, reviews] = await Promise.all([
+      const [statusRes, reviewsData] = await Promise.all([
         fetch(
           `${CONFIG.API_BASE_URL}/api/auto-reply/status/${encodeURIComponent(businessId)}?userId=${encodeURIComponent(userId)}&t=${Date.now()}`,
           { headers: { 'Cache-Control': 'no-cache' } }
         ).catch(() => null),
-        fetchReviewsList(businessId)
+        fetchReviewsPayload(businessId)
       ]);
 
       let loc = null;
@@ -172,24 +166,30 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      const reviews = Array.isArray(reviewsData?.reviews) ? reviewsData.reviews : [];
       const activeName = loc?.locationName || bizName;
+
       if (subtitleEl) {
         subtitleEl.textContent = `Here's what's happening at ${activeName} today.`;
       }
 
-      // Compute review metrics
-      const total = reviews.length;
-      const replied = reviews.filter((r) => Boolean(r.reviewReply && r.reviewReply.comment)).length;
-      const unreplied = progress?.pendingCount !== undefined ? progress.pendingCount : Math.max(0, total - replied);
+      const total = reviewsData?.counts?.all ?? reviews.length;
+      const replied = reviewsData?.counts?.replied ?? reviews.filter((r) => Boolean(r.reply)).length;
+      const unreplied =
+        reviewsData?.counts?.needsYou ??
+        (progress?.pendingCount !== undefined ? progress.pendingCount : Math.max(0, total - replied));
       const replyRate = total > 0 ? Math.round((replied / total) * 100) : 0;
 
       const thirtyDaysAgo = Date.now() - 30 * 86400000;
-      const last30dCount = reviews.filter((r) => r.createTime && new Date(r.createTime).getTime() >= thirtyDaysAgo).length;
+      const last30dCount = reviews.filter((r) => {
+        const d = r.createTime || r.updateTime;
+        return d && new Date(d).getTime() >= thirtyDaysAgo;
+      }).length;
 
       let avgRating = 5.0;
-      if (total > 0) {
-        const sum = reviews.reduce((acc, r) => acc + parseStarRating(r.starRating || r.rating), 0);
-        avgRating = sum / total;
+      if (reviews.length > 0) {
+        const sum = reviews.reduce((acc, r) => acc + parseStarRating(r.starRating), 0);
+        avgRating = sum / reviews.length;
       } else {
         const bizObj = (window.Navigation?.businesses || []).find((b) => b.id === businessId);
         if (bizObj && bizObj.rating) avgRating = Number(bizObj.rating) || 5.0;
@@ -201,8 +201,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (replyRateEl) replyRateEl.textContent = `${replyRate}%`;
       if (repliedFractionEl) repliedFractionEl.textContent = `${replied} of ${total} replied`;
 
-      // Plan, credits, and auto-reply status
-      const planStatus = String(loc?.subscriptionStatus || localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_PLAN) || 'free').toLowerCase();
+      const planStatus = String(
+        loc?.subscriptionStatus || localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_PLAN) || 'free'
+      ).toLowerCase();
       const isPro = planStatus === 'pro' || planStatus === 'active';
       const credits = Number(loc?.replyCredits || 0);
       const isAutoOn = loc?.autoReplyEnabled !== false && (isPro || credits > 0);
@@ -227,7 +228,6 @@ document.addEventListener('DOMContentLoaded', () => {
           : `Turn on AI auto-reply for ${activeName} so new reviews get answered automatically.`;
       }
 
-      // Action Card
       if (pendingHeadingEl) {
         pendingHeadingEl.textContent =
           unreplied === 1 ? '1 review needs your reply' : `${unreplied} reviews need your reply`;
@@ -248,4 +248,3 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('sjbs_business_changed', loadDashboard);
   setTimeout(loadDashboard, 250);
 });
-                                       
