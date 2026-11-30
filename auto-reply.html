@@ -28,7 +28,7 @@
 
   <!-- Main Content -->
   <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-    <!-- Top Header + Upgrade Plan Pill -->
+    <!-- Top Header -->
     <div class="flex items-start justify-between gap-3">
       <div class="space-y-1">
         <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Auto-Reply</h1>
@@ -61,7 +61,7 @@
       </div>
 
       <!-- Credits & Pending Reviews Row -->
-      <div class="py-5 border-b border-slate-100">
+      <div class="pt-5">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-baseline gap-2 flex-wrap">
             <span id="ar-credits-count" class="text-3xl font-extrabold text-rose-600">0</span>
@@ -131,7 +131,7 @@
       </p>
 
       <!-- 3 Credit Pack Cards -->
-      <div class="grid grid-cols-3 gap-2.5 sm:gap-3 mt-6 mb-5">
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3 mt-6 mb-6">
         <button type="button" data-pack="10" class="ar-pack-card border border-slate-200 rounded-2xl p-3 sm:p-4 text-center hover:border-slate-400 transition">
           <div class="h-4 mb-1.5"></div>
           <div class="text-2xl sm:text-3xl font-extrabold text-slate-900">10</div>
@@ -162,33 +162,17 @@
         </button>
       </div>
 
-      <!-- Auto Top-Up Inside Popup -->
-      <label class="flex items-start gap-3 bg-slate-100/90 border border-slate-200 rounded-2xl p-3.5 sm:p-4 mb-5 cursor-pointer">
-        <input id="modal-autotopup-checkbox" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
-        <div class="text-xs leading-relaxed">
-          <div class="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
-            <span>Turn on auto top-up</span>
-            <span class="text-[9px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
-              +25 Bonus Credits
-            </span>
-          </div>
-          <p id="modal-autotopup-desc" class="text-slate-600 mt-1">
-            We'll automatically charge ₹1,599 for 25 credits each time your balance drops to 3. Turn it off anytime. First order only: turning it on adds 25 bonus credits to this pack.
-          </p>
-        </div>
-      </label>
-
       <button id="modal-buy-credits-btn" type="button" class="w-full py-3.5 rounded-xl font-bold text-sm bg-slate-900 hover:bg-slate-800 text-white transition">
         Get 25 credits · ₹1,599
       </button>
 
       <p class="text-[11px] text-slate-400 text-center mt-3">
-        Secure checkout via Razorpay · Credits never expire · Cancel auto top-up anytime
+        Secure checkout via Razorpay · Credits never expire
       </p>
     </div>
   </div>
 
-  <!-- Unified JS Scripts (Matches reviews.html) -->
+  <!-- Unified JS Scripts -->
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/navigation.js"></script>
