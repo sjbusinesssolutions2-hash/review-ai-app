@@ -228,30 +228,85 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    if (typeof window.Razorpay !== 'function') {
+      alert('Razorpay checkout script failed to load. Check your connection.');
+      return;
+    }
+
     const pack = PACKS[selectedPack];
+    const user = getStoredUserObj();
     modalBuyBtn.disabled = true;
-    modalBuyBtn.textContent = 'Processing...';
+    modalBuyBtn.textContent = 'Opening Razorpay...';
 
     try {
-      const res = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/credits`, {
+      const orderRes = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/create-order`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId,
           locationId: businessId,
-          credits: pack.credits,
-          amountInr: pack.amountInr
+          kind: 'credits',
+          credits: pack.credits
         })
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Credit purchase failed');
+      const orderData = await orderRes.json();
+      if (!orderRes.ok || !orderData.success) {
+        throw new Error(orderData.error || 'Could not create payment order');
+      }
 
-      closeCreditsModal();
-      await loadAutoReplyStatus();
-      alert(`Added ${pack.credits} credits!`);
+      const rzp = new window.Razorpay({
+        key: orderData.keyId,
+        amount: orderData.order.amount,
+        currency: 'INR',
+        name: 'SJbs.AI',
+        description: `${pack.credits} Reply Credits`,
+        order_id: orderData.order.id,
+        prefill: {
+          name: user?.name || '',
+          email: user?.email || ''
+        },
+        theme: { color: '#0f172a' },
+        handler: async function (response) {
+          try {
+            const verifyRes = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/verify`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userId,
+                locationId: businessId,
+                kind: 'credits',
+                credits: pack.credits,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature
+              })
+            });
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok || !verifyData.success) {
+              throw new Error(verifyData.error || 'Payment verification failed');
+            }
+
+            closeCreditsModal();
+            await loadAutoReplyStatus();
+            alert(`Added ${pack.credits} credits!`);
+          } catch (err) {
+            alert(err.message);
+          } finally {
+            modalBuyBtn.disabled = false;
+            updatePackSelection(selectedPack);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            modalBuyBtn.disabled = false;
+            updatePackSelection(selectedPack);
+          }
+        }
+      });
+
+      rzp.open();
     } catch (err) {
       alert(err.message);
-    } finally {
       modalBuyBtn.disabled = false;
       updatePackSelection(selectedPack);
     }
