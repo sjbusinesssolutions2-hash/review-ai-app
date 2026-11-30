@@ -15,86 +15,79 @@
   <div id="navbar-mount"></div>
 
   <main class="max-w-2xl mx-auto px-4 py-8 sm:py-10">
-    <!-- Top Header + Upgrade Pill -->
-    <div class="flex items-start justify-between gap-3 mb-2">
+    <!-- Header + Upgrade Plan Pill -->
+    <div class="flex items-start justify-between gap-3 mb-6">
       <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
           Auto-Reply
         </h1>
-        <p class="text-slate-600 text-sm sm:text-base mt-1">
+        <p id="ar-business-name" class="text-slate-600 text-sm sm:text-base mt-1">
           Automatically reply to every review the moment they come in.
         </p>
       </div>
-      <a id="header-upgrade-btn" href="upgrade-plan.html" class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+      <a id="ar-upgrade-plan-link" href="upgrade-plan.html" class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
         Upgrade plan
       </a>
     </div>
 
-    <!-- Location Selector -->
-    <div class="mt-5 mb-5">
-      <select id="autoreply-location-select" class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
-        <option value="">Loading location...</option>
-      </select>
-    </div>
-
-    <!-- Main Auto-Reply Control Card (ProsperQR Style) -->
+    <!-- Main Auto-Reply Status Card -->
     <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
       <!-- Toggle Row -->
       <div class="flex items-center justify-between gap-4 pb-5 border-b border-slate-100">
         <div class="flex items-start gap-3">
-          <span id="status-dot" class="mt-1.5 h-2.5 w-2.5 rounded-full bg-slate-400 shrink-0"></span>
+          <span id="ar-status-dot" class="mt-1.5 h-2.5 w-2.5 rounded-full bg-slate-400 shrink-0"></span>
           <div>
-            <h2 id="toggle-heading" class="text-base font-bold text-slate-900">
+            <h2 id="ar-toggle-heading" class="text-base font-bold text-slate-900">
               Auto-reply is off
             </h2>
-            <p id="toggle-subtext" class="text-sm text-slate-500 mt-0.5">
+            <p id="ar-toggle-subtext" class="text-sm text-slate-500 mt-0.5">
               Turn it on to reply to new reviews automatically.
             </p>
           </div>
         </div>
 
         <label class="relative inline-flex items-center cursor-pointer shrink-0">
-          <input id="autoreply-toggle" type="checkbox" class="sr-only peer" />
+          <input id="ar-enabled-toggle" type="checkbox" class="sr-only peer" />
           <div class="w-12 h-7 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:bg-blue-600"></div>
         </label>
       </div>
 
-      <!-- Credits / Plan Status Row -->
+      <!-- Credits & Pending Reviews Row -->
       <div class="py-5 border-b border-slate-100">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-baseline gap-2 flex-wrap">
-            <span id="credits-count-number" class="text-3xl font-extrabold text-rose-600">0</span>
-            <span id="credits-status-label" class="text-sm text-slate-500">credits · out of credits</span>
-            <span id="pro-plan-pill" class="hidden text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
-              PRO Active
+            <span id="ar-credits-count" class="text-3xl font-extrabold text-rose-600">0</span>
+            <span id="ar-credits-label" class="text-sm text-slate-500">credits · out of credits</span>
+            <span id="ar-plan-badge" class="hidden text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+              Pro
             </span>
           </div>
 
-          <a id="buy-credits-btn" href="credits.html" class="shrink-0 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 shadow-2xs transition">
+          <button id="ar-open-credits-modal-btn" type="button" class="shrink-0 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800 transition">
             Buy more credits
-          </a>
+          </button>
         </div>
 
-        <!-- Progress Bar -->
-        <div class="w-full h-2 bg-rose-100 rounded-full overflow-hidden mt-3.5" id="credits-bar-track">
-          <div id="credits-bar-fill" class="h-full bg-rose-600 rounded-full transition-all duration-300" style="width: 4%"></div>
+        <!-- Credit Progress Bar -->
+        <div id="ar-credits-bar-track" class="w-full h-2 bg-rose-100 rounded-full overflow-hidden mt-3.5">
+          <div id="ar-credits-bar-fill" class="h-full bg-rose-600 rounded-full transition-all duration-300" style="width: 4%"></div>
         </div>
 
-        <p id="credits-helper-msg" class="text-xs font-semibold text-rose-600 mt-2.5">
+        <p id="ar-credits-helper" class="text-xs font-semibold text-rose-600 mt-2.5">
           Auto-replies are paused — buy credits to resume.
         </p>
 
-        <!-- Pending Queue Info -->
-        <div id="pending-summary-row" class="mt-3 flex items-center justify-between text-xs text-slate-500 bg-slate-50 rounded-xl px-3.5 py-2.5">
-          <span>Pending eligible reviews: <strong id="pending-reviews-count" class="text-slate-800">0</strong></span>
-          <span id="eta-label">Ready</span>
+        <!-- Pending Eligible Reviews -->
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-500 bg-slate-50 rounded-xl px-3.5 py-2.5">
+          <span>Pending eligible reviews: <strong id="ar-pending-count" class="text-slate-800">0</strong></span>
+          <span id="ar-eta-text">Ready</span>
         </div>
       </div>
 
-      <!-- Auto Top-Up Row -->
+      <!-- Auto Top-Up Toggle -->
       <div class="pt-4">
         <label class="flex items-start gap-3 cursor-pointer">
-          <input id="card-autotopup-checkbox" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600" />
+          <input id="ar-card-autotopup" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600" />
           <div>
             <div class="text-sm font-bold text-slate-800">Auto top-up</div>
             <p class="text-xs text-slate-500 mt-0.5">
@@ -102,24 +95,24 @@
             </p>
           </div>
         </label>
-        <p id="autotopup-hint" class="text-xs text-slate-400 mt-2">
+        <p id="ar-autotopup-note" class="text-xs text-slate-400 mt-2">
           Turn on auto-reply to use auto top-up.
         </p>
       </div>
     </section>
 
-    <!-- Recent Auto-Replies Section -->
+    <!-- Recent Auto-Replies -->
     <section class="mt-7">
       <div class="flex items-center justify-between gap-2 mb-3">
         <div class="text-sm">
           <span class="font-bold text-slate-900">Recent auto-replies</span>
           <span class="text-slate-400 mx-1">·</span>
-          <span id="recent-location-name" class="text-slate-500">Business</span>
+          <span id="ar-business-title" class="text-slate-500">Business</span>
         </div>
-        <span id="recent-replies-count" class="text-xs font-medium text-slate-500">0 auto-replies posted</span>
+        <span id="ar-posted-count" class="text-xs font-medium text-slate-500">0 auto-replies posted</span>
       </div>
 
-      <div id="recent-replies-container" class="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+      <div id="ar-recent-replies" class="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
         <div class="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
         </div>
@@ -131,6 +124,78 @@
     </section>
   </main>
 
-  <script src="js/page-autoreply.js"></script>
+  <!-- Credit Purchase Popup Modal ("Resume your auto-replies") -->
+  <div id="credits-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-3xl w-full max-w-lg p-6 sm:p-7 shadow-2xl relative">
+      <button id="close-credits-modal-btn" type="button" aria-label="Close popup" class="absolute top-5 right-5 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 text-center">
+        Resume your auto-replies
+      </h2>
+      <p class="text-xs sm:text-sm text-slate-500 text-center mt-1.5 max-w-sm mx-auto leading-relaxed">
+        Each credit posts one AI-written reply to a Google review. Credits never expire.
+      </p>
+
+      <!-- 3 Credit Pack Cards -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3 mt-6 mb-5">
+        <button type="button" data-pack="10" class="ar-pack-card border border-slate-200 rounded-2xl p-3 sm:p-4 text-center hover:border-slate-400 transition">
+          <div class="h-4 mb-1.5"></div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-slate-900">10</div>
+          <div class="text-xs text-slate-500 mb-2">credits</div>
+          <div class="text-base sm:text-lg font-extrabold text-slate-900">₹799</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">₹80/reply</div>
+          <div class="h-4 mt-1.5"></div>
+        </button>
+
+        <button type="button" data-pack="25" class="ar-pack-card border-2 border-slate-900 rounded-2xl p-3 sm:p-4 text-center shadow-xs relative transition">
+          <span class="inline-block text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-900 text-white mb-1.5">
+            Most Popular
+          </span>
+          <div class="text-2xl sm:text-3xl font-extrabold text-slate-900">25</div>
+          <div class="text-xs text-slate-500 mb-2">credits</div>
+          <div class="text-base sm:text-lg font-extrabold text-slate-900">₹1,599</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">₹64/reply</div>
+          <div class="text-[11px] font-bold text-emerald-600 mt-1.5">save 20%</div>
+        </button>
+
+        <button type="button" data-pack="250" class="ar-pack-card border border-slate-200 rounded-2xl p-3 sm:p-4 text-center hover:border-slate-400 transition">
+          <div class="h-4 mb-1.5"></div>
+          <div class="text-2xl sm:text-3xl font-extrabold text-slate-900">250</div>
+          <div class="text-xs text-slate-500 mb-2">credits</div>
+          <div class="text-base sm:text-lg font-extrabold text-slate-900">₹7,999</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">₹32/reply</div>
+          <div class="text-[11px] font-bold text-emerald-600 mt-1.5">save 60%</div>
+        </button>
+      </div>
+
+      <!-- Auto Top-Up Inside Popup -->
+      <label class="flex items-start gap-3 bg-slate-100/90 border border-slate-200 rounded-2xl p-3.5 sm:p-4 mb-5 cursor-pointer">
+        <input id="modal-autotopup-checkbox" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900" />
+        <div class="text-xs leading-relaxed">
+          <div class="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
+            <span>Turn on auto top-up</span>
+            <span class="text-[9px] font-extrabold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+              +25 Bonus Credits
+            </span>
+          </div>
+          <p id="modal-autotopup-desc" class="text-slate-600 mt-1">
+            We'll automatically charge ₹1,599 for 25 credits each time your balance drops to 3. Turn it off anytime. First order only: turning it on adds 25 bonus credits to this pack.
+          </p>
+        </div>
+      </label>
+
+      <button id="modal-buy-credits-btn" type="button" class="w-full py-3.5 rounded-xl font-bold text-sm bg-slate-900 hover:bg-slate-800 text-white transition">
+        Get 25 credits · ₹1,599
+      </button>
+
+      <p class="text-[11px] text-slate-400 text-center mt-3">
+        Secure checkout via Razorpay · Credits never expire · Cancel auto top-up anytime
+      </p>
+    </div>
+  </div>
+
+  <script src="js/page-auto-reply.js"></script>
 </body>
 </html>
