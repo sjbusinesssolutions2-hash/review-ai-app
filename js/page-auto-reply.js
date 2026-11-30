@@ -13,8 +13,24 @@ document.addEventListener('DOMContentLoaded', () => {
     );
   }
 
+  function updateActionLinks(businessId) {
+    const query = businessId ? `?locationId=${encodeURIComponent(businessId)}` : '';
+
+    const buyCreditsLink = document.getElementById('ar-buy-credits-link');
+    if (buyCreditsLink) {
+      buyCreditsLink.href = `credits.html${query}`;
+    }
+
+    const upgradePlanLink = document.getElementById('ar-upgrade-plan-link');
+    if (upgradePlanLink) {
+      upgradePlanLink.href = `upgrade-plan.html${query}`;
+    }
+  }
+
   function renderLocationCard() {
     const businessId = getActiveBusinessId();
+    updateActionLinks(businessId);
+
     const storedName = localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_NAME) || '';
     const storedPlan = String(localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_PLAN) || 'free').toLowerCase();
 
@@ -75,6 +91,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const data = await res.json();
       if (!data.success) return;
+
+      const resolvedLocationId = data.location?.locationId || businessId;
+      updateActionLinks(resolvedLocationId);
 
       const locName = data.location?.locationName;
       if (locName && titleEl) titleEl.textContent = locName;
