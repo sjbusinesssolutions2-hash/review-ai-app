@@ -1,1 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SJbs.AI - Settings</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .btn-blue { background-color: #3b82f6; color: #ffffff; font-weight: 500; transition: background 0.2s ease; }
+    .btn-blue:hover { background-color: #2563eb; }
 
+    #sidebar-overlay { transition: opacity 0.25s ease-in-out, visibility 0.25s ease-in-out; }
+    #sidebar-overlay.overlay-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    #sidebar-overlay.overlay-visible { opacity: 1; visibility: visible; pointer-events: auto; }
+
+    #app-sidebar { transition: transform 0.25s ease-in-out; }
+    #app-sidebar.sidebar-closed { transform: translateX(-100%); }
+    #app-sidebar.sidebar-open { transform: translateX(0); }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 flex flex-col selection:bg-blue-500 selection:text-white">
+
+  <div id="header-container"></div>
+  <div id="sidebar-container"></div>
+
+  <main class="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 space-y-5">
+
+    <!-- Page Header -->
+    <div class="space-y-1">
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Settings</h1>
+      <p class="text-xs sm:text-sm text-slate-500">
+        Manage your plan, billing, and data.
+      </p>
+    </div>
+
+    <!-- 1. Plan & Billing Card -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+      <div class="flex items-start gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+          <i class="fa-regular fa-credit-card text-lg"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="settings-plan-name" class="text-base sm:text-lg font-bold text-slate-900">Base plan</h2>
+            <span id="settings-plan-badge" class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2.5 py-0.5 rounded-full">Free</span>
+          </div>
+          <p id="settings-plan-desc" class="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
+            Upgrade for AI replies, review exports, and more.
+          </p>
+        </div>
+      </div>
+
+      <button id="settings-upgrade-btn" type="button" class="w-full btn-blue py-3 px-4 rounded-xl text-sm font-semibold shadow-xs">
+        Upgrade plan
+      </button>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-3 text-xs text-slate-500">
+        <div class="flex items-center gap-1.5">
+          <i class="fa-solid fa-lock text-amber-500 text-[11px]"></i>
+          <span>Payment, invoices &amp; cancellation are handled securely.</span>
+        </div>
+        <button id="settings-manage-billing" type="button" class="font-semibold text-blue-600 hover:text-blue-700 whitespace-nowrap shrink-0">
+          Manage billing &rarr;
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. Export Reviews Card -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">Export reviews</h2>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md">PRO</span>
+        </div>
+        <p id="settings-export-desc" class="text-xs sm:text-sm text-slate-500 mt-1.5 leading-relaxed">
+          Download every review from all connected locations as one CSV &mdash; ratings, text, author, replies, and a Location column. Or export only your selected location.
+        </p>
+      </div>
+
+      <div class="space-y-2.5">
+        <button id="settings-export-all-btn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition">
+          <i class="fa-solid fa-arrow-down-to-line text-xs text-slate-600"></i>
+          <span>Export all locations</span>
+        </button>
+
+        <div>
+          <button id="settings-export-selected-btn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition">
+            <i class="fa-solid fa-arrow-down-to-line text-xs text-slate-600"></i>
+            <span id="settings-selected-loc-label">Selected location only</span>
+          </button>
+        </div>
+      </div>
+
+      <p id="settings-export-status" class="text-xs text-slate-400 hidden"></p>
+    </section>
+
+    <!-- 3. Account Card -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+      <h2 class="text-base sm:text-lg font-bold text-slate-900">Account</h2>
+
+      <div class="divide-y divide-slate-100 text-xs sm:text-sm">
+        <div class="py-3 flex items-center justify-between gap-4">
+          <span class="text-slate-500 font-medium">Name</span>
+          <span id="settings-account-name" class="font-semibold text-slate-900 text-right">Loading...</span>
+        </div>
+        <div class="py-3 flex items-center justify-between gap-4">
+          <span class="text-slate-500 font-medium">Email</span>
+          <span id="settings-account-email" class="font-semibold text-slate-900 text-right break-all">Loading...</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/components.js"></script>
+  <script src="js/page-settings.js"></script>
+
+</body>
+</html>
