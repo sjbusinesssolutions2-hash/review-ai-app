@@ -5,6 +5,24 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
+  const PACKS = {
+    10: { credits: 10, amountInr: 799, priceLabel: '₹799' },
+    25: { credits: 25, amountInr: 1599, priceLabel: '₹1,599' },
+    250: { credits: 250, amountInr: 7999, priceLabel: '₹7,999' }
+  };
+
+  let selectedPack = 25;
+
+  const modal = document.getElementById('credits-modal');
+  const openModalBtn = document.getElementById('ar-open-credits-modal-btn');
+  const closeModalBtn = document.getElementById('close-credits-modal-btn');
+  const packCards = document.querySelectorAll('.ar-pack-card');
+  const modalAutoTopupCb = document.getElementById('modal-autotopup-checkbox');
+  const modalAutoTopupDesc = document.getElementById('modal-autotopup-desc');
+  const modalBuyBtn = document.getElementById('modal-buy-credits-btn');
+  const cardAutoTopupCb = document.getElementById('ar-card-autotopup');
+  const autoReplyToggle = document.getElementById('ar-enabled-toggle');
+
   function getActiveBusinessId() {
     return (
       localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID) ||
@@ -13,37 +31,60 @@ document.addEventListener('DOMContentLoaded', () => {
     );
   }
 
-  function updateActionLinks(businessId) {
-    const query = businessId ? `?locationId=${encodeURIComponent(businessId)}` : '';
-
-    const buyCreditsLink = document.getElementById('ar-buy-credits-link');
-    if (buyCreditsLink) {
-      buyCreditsLink.href = `credits.html${query}`;
+  function getStoredUserObj() {
+    try {
+      const raw = localStorage.getItem(CONFIG.STORAGE_KEYS.USER_DATA);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
     }
+  }
 
-    const upgradePlanLink = document.getElementById('ar-upgrade-plan-link');
-    if (upgradePlanLink) {
-      upgradePlanLink.href = `upgrade-plan.html${query}`;
+  function updatePackSelection(packNum) {
+    selectedPack = Number(packNum);
+    packCards.forEach((card) => {
+      const active = Number(card.dataset.pack) === selectedPack;
+      card.className = active
+        ? 'ar-pack-card border-2 border-slate-900 rounded-2xl p-3 sm:p-4 text-center shadow-xs relative transition'
+        : 'ar-pack-card border border-slate-200 rounded-2xl p-3 sm:p-4 text-center hover:border-slate-400 transition';
+    });
+
+    const pack = PACKS[selectedPack];
+    if (modalBuyBtn) {
+      modalBuyBtn.textContent = `Get ${pack.credits} credits · ${pack.priceLabel}`;
     }
+    if (modalAutoTopupDesc) {
+      modalAutoTopupDesc.textContent = `We'll automatically charge ${pack.priceLabel} for ${pack.credits} credits each time your balance drops to 3. Turn it off anytime. First order only: turning it on adds 25 bonus credits to this pack.`;
+    }
+  }
+
+  function openCreditsModal() {
+    if (!getActiveBusinessId()) {
+      alert('Please select a business location from the sidebar first.');
+      return;
+    }
+    if (modalAutoTopupCb && cardAutoTopupCb) {
+      modalAutoTopupCb.checked = cardAutoTopupCb.checked;
+    }
+    updatePackSelection(selectedPack);
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  function closeCreditsModal() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
   }
 
   function renderLocationCard() {
     const businessId = getActiveBusinessId();
-    updateActionLinks(businessId);
-
     const storedName = localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_NAME) || '';
     const storedPlan = String(localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_PLAN) || 'free').toLowerCase();
 
-    let matchedLoc = null;
-    try {
-      const rawUser = localStorage.getItem(CONFIG.STORAGE_KEYS.USER_DATA);
-      if (rawUser) {
-        const user = JSON.parse(rawUser);
-        matchedLoc = (user.locations || []).find(
-          (l) => (l.locationId || l._id) === businessId || l.accountLocationPath?.includes(businessId)
-        ) || null;
-      }
-    } catch (_) {}
+    const user = getStoredUserObj();
+    const matchedLoc = (user?.locations || []).find(
+      (l) => (l.locationId || l._id) === businessId || l.accountLocationPath?.includes(businessId)
+    ) || null;
 
     const name = matchedLoc?.locationName || storedName || 'No Location Selected';
     const plan = String(matchedLoc?.subscriptionStatus || storedPlan || 'free').toLowerCase();
@@ -55,18 +96,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const badgeEl = document.getElementById('ar-plan-badge');
     const creditsEl = document.getElementById('ar-credits-count');
 
-    if (subtitleEl) subtitleEl.textContent = businessId ? name : 'Select a location from the sidebar';
+    if (subtitleEl) {
+      subtitleEl.textContent = businessId
+        ? `${name} · Automatically reply to every review the moment they come in.`
+        : 'Select a location from the sidebar to manage auto-replies.';
+    }
     if (titleEl) titleEl.textContent = name;
     if (creditsEl) creditsEl.textContent = credits.toLocaleString('en-IN');
 
     if (badgeEl) {
-      if (isPro) {
-        badgeEl.textContent = 'Pro';
-        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700';
-      } else {
-        badgeEl.textContent = 'Free';
-        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600';
-      }
+      badgeEl.classList.toggle('hidden', !isPro);
+      badgeEl.textContent = 'Pro';
     }
   }
 
@@ -78,9 +118,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const pendingEl = document.getElementById('ar-pending-count');
     const creditsEl = document.getElementById('ar-credits-count');
+    const creditsLabelEl = document.getElementById('ar-credits-label');
+    const barTrack = document.getElementById('ar-credits-bar-track');
+    const barFill = document.getElementById('ar-credits-bar-fill');
+    const helperEl = document.getElementById('ar-credits-helper');
+    const etaEl = document.getElementById('ar-eta-text');
     const titleEl = document.getElementById('ar-business-title');
     const subtitleEl = document.getElementById('ar-business-name');
     const badgeEl = document.getElementById('ar-plan-badge');
+    const postedEl = document.getElementById('ar-posted-count');
+    const dotEl = document.getElementById('ar-status-dot');
+    const toggleHeadingEl = document.getElementById('ar-toggle-heading');
+    const toggleSubtextEl = document.getElementById('ar-toggle-subtext');
+    const autoTopupNoteEl = document.getElementById('ar-autotopup-note');
 
     try {
       const res = await fetch(
@@ -92,32 +142,176 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       if (!data.success) return;
 
-      const resolvedLocationId = data.location?.locationId || businessId;
-      updateActionLinks(resolvedLocationId);
+      const loc = data.location || {};
+      const prog = data.progress || {};
+      const locName = loc.locationName || '';
+      const isPro = String(loc.subscriptionStatus || 'free').toLowerCase() === 'pro';
+      const credits = Number(loc.replyCredits || 0);
+      const pending = Number(prog.pendingCount || 0);
+      const replied = Number(prog.totalReplied || 0);
+      const enabled = loc.autoReplyEnabled !== false;
 
-      const locName = data.location?.locationName;
       if (locName && titleEl) titleEl.textContent = locName;
-      if (locName && subtitleEl) subtitleEl.textContent = locName;
-
-      if (pendingEl) {
-        pendingEl.textContent = Number(data.progress?.pendingCount || 0).toLocaleString('en-IN');
+      if (locName && subtitleEl) {
+        subtitleEl.textContent = `${locName} · Automatically reply to every review the moment they come in.`;
       }
-      if (creditsEl) {
-        creditsEl.textContent = Number(data.location?.replyCredits || 0).toLocaleString('en-IN');
+
+      if (autoReplyToggle) autoReplyToggle.checked = enabled;
+      if (dotEl) {
+        dotEl.className = enabled
+          ? 'mt-1.5 h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0'
+          : 'mt-1.5 h-2.5 w-2.5 rounded-full bg-slate-400 shrink-0';
+      }
+      if (toggleHeadingEl) {
+        toggleHeadingEl.textContent = enabled ? 'Auto-reply is on' : 'Auto-reply is off';
+      }
+      if (toggleSubtextEl) {
+        toggleSubtextEl.textContent = enabled
+          ? 'Replying automatically to eligible reviews.'
+          : 'Turn it on to reply to new reviews automatically.';
+      }
+      if (autoTopupNoteEl) {
+        autoTopupNoteEl.textContent = enabled
+          ? 'Auto top-up refills automatically when credits run low.'
+          : 'Turn on auto-reply to use auto top-up.';
       }
 
       if (badgeEl) {
-        const isPro = String(data.location?.subscriptionStatus || 'free').toLowerCase() === 'pro';
-        badgeEl.textContent = isPro ? 'Pro' : 'Free';
-        badgeEl.className = isPro
-          ? 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700'
-          : 'text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600';
+        badgeEl.classList.toggle('hidden', !isPro);
+        badgeEl.textContent = 'Pro';
       }
+
+      if (credits > 0) {
+        if (creditsEl) {
+          creditsEl.textContent = credits.toLocaleString('en-IN');
+          creditsEl.className = 'text-3xl font-extrabold text-slate-900';
+        }
+        if (creditsLabelEl) creditsLabelEl.textContent = 'credits remaining';
+        if (barTrack) barTrack.className = 'w-full h-2 bg-blue-100 rounded-full overflow-hidden mt-3.5';
+        if (barFill) {
+          barFill.className = 'h-full bg-blue-600 rounded-full transition-all duration-300';
+          barFill.style.width = `${Math.min(100, Math.max(10, Math.round((credits / 25) * 100)))}%`;
+        }
+        if (helperEl) {
+          helperEl.textContent = 'Credits active for unreplied reviews.';
+          helperEl.className = 'text-xs font-medium text-slate-500 mt-2.5';
+        }
+      } else if (isPro) {
+        if (creditsEl) {
+          creditsEl.textContent = 'PRO';
+          creditsEl.className = 'text-3xl font-extrabold text-emerald-600';
+        }
+        if (creditsLabelEl) creditsLabelEl.textContent = 'active for new incoming reviews';
+        if (barTrack) barTrack.className = 'w-full h-2 bg-emerald-100 rounded-full overflow-hidden mt-3.5';
+        if (barFill) {
+          barFill.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+          barFill.style.width = '100%';
+        }
+        if (helperEl) {
+          helperEl.textContent = 'Need to reply to older reviews too? Buy a credit pack.';
+          helperEl.className = 'text-xs font-medium text-slate-600 mt-2.5';
+        }
+      } else {
+        if (creditsEl) {
+          creditsEl.textContent = '0';
+          creditsEl.className = 'text-3xl font-extrabold text-rose-600';
+        }
+        if (creditsLabelEl) creditsLabelEl.textContent = 'credits · out of credits';
+        if (barTrack) barTrack.className = 'w-full h-2 bg-rose-100 rounded-full overflow-hidden mt-3.5';
+        if (barFill) {
+          barFill.className = 'h-full bg-rose-600 rounded-full transition-all duration-300';
+          barFill.style.width = '4%';
+        }
+        if (helperEl) {
+          helperEl.textContent = 'Auto-replies are paused — buy credits to resume.';
+          helperEl.className = 'text-xs font-semibold text-rose-600 mt-2.5';
+        }
+      }
+
+      if (pendingEl) pendingEl.textContent = pending.toLocaleString('en-IN');
+      if (etaEl) etaEl.textContent = pending > 0 ? `Est. ~${prog.etaMinutes || 1} min` : 'Ready';
+      if (postedEl) postedEl.textContent = `${replied.toLocaleString('en-IN')} auto-replies posted`;
     } catch (err) {
       console.error('Error loading auto-reply status:', err);
     }
   }
 
+  async function handleBuyCredits() {
+    const businessId = getActiveBusinessId();
+    if (!businessId) {
+      alert('Please select a business location from the sidebar first.');
+      return;
+    }
+
+    const pack = PACKS[selectedPack];
+    const autoTopUp = Boolean(modalAutoTopupCb?.checked);
+    if (cardAutoTopupCb) cardAutoTopupCb.checked = autoTopUp;
+
+    modalBuyBtn.disabled = true;
+    modalBuyBtn.textContent = 'Processing...';
+
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/api/subscription/credits`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId,
+          locationId: businessId,
+          credits: pack.credits,
+          amountInr: pack.amountInr,
+          autoTopUp
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Credit purchase failed');
+
+      closeCreditsModal();
+      await loadAutoReplyStatus();
+      alert(`Added ${pack.credits + (data.bonusApplied || 0)} credits!`);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      modalBuyBtn.disabled = false;
+      updatePackSelection(selectedPack);
+    }
+  }
+
+  if (openModalBtn) openModalBtn.addEventListener('click', openCreditsModal);
+  if (closeModalBtn) closeModalBtn.addEventListener('click', closeCreditsModal);
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeCreditsModal();
+    });
+  }
+
+  packCards.forEach((card) => {
+    card.addEventListener('click', () => updatePackSelection(card.dataset.pack));
+  });
+
+  if (modalBuyBtn) modalBuyBtn.addEventListener('click', handleBuyCredits);
+
+  if (autoReplyToggle) {
+    autoReplyToggle.addEventListener('change', async () => {
+      const businessId = getActiveBusinessId();
+      if (!businessId) return;
+      const nextVal = autoReplyToggle.checked;
+      try {
+        const res = await fetch(`${CONFIG.API_BASE_URL}/api/auto-reply/toggle/${encodeURIComponent(businessId)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId, autoReplyEnabled: nextVal })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Failed to update toggle');
+        await loadAutoReplyStatus();
+      } catch (err) {
+        autoReplyToggle.checked = !nextVal;
+        alert(err.message);
+      }
+    });
+  }
+
+  updatePackSelection(25);
   window.addEventListener('sjbs_business_changed', loadAutoReplyStatus);
-  setTimeout(loadAutoReplyStatus, 300);
+  setTimeout(loadAutoReplyStatus, 250);
 });
