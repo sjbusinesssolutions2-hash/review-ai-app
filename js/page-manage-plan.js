@@ -40,27 +40,40 @@ document.addEventListener('DOMContentLoaded', () => {
     const name = loc?.locationName || localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_NAME) || 'No Location Selected';
     const status = String(loc?.subscriptionStatus || 'free').toLowerCase();
     const isPro = status === 'pro';
+    const isScheduledCancel = Boolean(loc?.cancelAtPeriodEnd);
     const isCancelled = status === 'cancelled';
     const credits = Number(loc?.replyCredits || 0);
+    const periodEndText = formatDate(loc?.currentPeriodEnd);
 
     if (businessNameEl) businessNameEl.textContent = name;
     if (subtitleEl) {
-      subtitleEl.textContent = `Subscription & cancellation details for ${name}.`;
+      subtitleEl.textContent = `Subscription & billing details for ${name}.`;
     }
     if (creditsEl) {
       creditsEl.textContent = `${credits.toLocaleString('en-IN')} ${credits === 1 ? 'credit' : 'credits'}`;
     }
     if (subscribedAtEl) subscribedAtEl.textContent = formatDate(loc?.subscribedAt);
 
-    if (isCancelled && cancelledRowEl && cancelledAtEl) {
-      cancelledRowEl.classList.remove('hidden');
-      cancelledAtEl.textContent = formatDate(loc?.cancelledAt);
-    } else if (cancelledRowEl) {
-      cancelledRowEl.classList.add('hidden');
+    if (cancelledRowEl && cancelledAtEl) {
+      if (isPro && isScheduledCancel) {
+        cancelledRowEl.classList.remove('hidden');
+        cancelledRowEl.innerHTML = `Ends on: <strong class="text-amber-600">${periodEndText}</strong>`;
+      } else if (isCancelled) {
+        cancelledRowEl.classList.remove('hidden');
+        cancelledRowEl.innerHTML = `Ended on: <strong class="text-rose-600">${formatDate(loc?.cancelledAt)}</strong>`;
+      } else if (isPro && loc?.currentPeriodEnd) {
+        cancelledRowEl.classList.remove('hidden');
+        cancelledRowEl.innerHTML = `Next billing date: <strong class="text-slate-800">${periodEndText}</strong>`;
+      } else {
+        cancelledRowEl.classList.add('hidden');
+      }
     }
 
     if (badgeEl) {
-      if (isPro) {
+      if (isPro && isScheduledCancel) {
+        badgeEl.textContent = 'Cancels at Period End';
+        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800';
+      } else if (isPro) {
         badgeEl.textContent = 'PRO Active';
         badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-700';
       } else if (isCancelled) {
@@ -73,21 +86,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (planTitleEl) {
-      planTitleEl.textContent = isPro ? 'SJbs.AI PRO' : isCancelled ? 'PRO Cancelled' : 'Base (Free)';
+      planTitleEl.textContent = isPro ? 'SJbs.AI PRO' : isCancelled ? 'PRO Ended' : 'Base (Free)';
     }
     if (planDescEl) {
-      planDescEl.textContent = isPro
-        ? 'Automated replies active for new incoming reviews.'
-        : isCancelled
-          ? 'PRO auto-replies stopped. Re-subscribe anytime to resume.'
-          : 'Manual replies & credit-based auto-replies.';
+      planDescEl.textContent = isPro && isScheduledCancel
+        ? `PRO benefits continue until ${periodEndText}. Auto-renewal is stopped.`
+        : isPro
+          ? 'Automated replies active for new incoming reviews.'
+          : isCancelled
+            ? 'PRO auto-replies ended. Re-subscribe anytime to resume.'
+            : 'Manual replies & credit-based auto-replies.';
     }
 
     if (cancelSectionEl) {
-      cancelSectionEl.classList.toggle('hidden', !isPro);
+      cancelSectionEl.classList.toggle('hidden', !isPro || isScheduledCancel);
     }
     if (modalCopyEl) {
-      modalCopyEl.textContent = `Are you sure you want to cancel PRO for ${name}? Any remaining credits will stay in your balance.`;
+      modalCopyEl.textContent = `Your PRO benefits on ${name} will continue until ${periodEndText}, and no further renewal charges will be made. Unused reply credits will stay in your balance.`;
     }
   }
 
@@ -155,7 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         closeModal();
         await loadPlanDetails();
-        alert('PRO subscription cancelled for this location.');
+        alert('Auto-renewal stopped. Your PRO benefits remain active until the end of your current billing period.');
       } catch (err) {
         alert(err.message);
       } finally {
@@ -168,4 +183,3 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('sjbs_business_changed', loadPlanDetails);
   setTimeout(loadPlanDetails, 250);
 });
-      
