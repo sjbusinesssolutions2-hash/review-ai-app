@@ -1,375 +1,500 @@
-// js/page-reviews.js
-const ReviewsPage = {
-  allReviews: [],
-  activeFilter: 'needsYou',
-  currentEditingReviewId: null,
+document.addEventListener('DOMContentLoaded', () => {
+  const userId = Auth.getUserId();
+  if (!userId) {
+    window.location.href = 'login.html';
+    return;
+  }
 
-  async init() {
-    const userId = Auth.getUserId();
-    if (!userId) {
-      window.location.href = 'login.html';
-      return;
+  const state = {
+    scope: 'active', // 'active' | 'all'
+    businessId: localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID) || 'all',
+    page: 1,
+    limit: 25,
+    totalPages: 1,
+    totalCount: 0,
+    replyStatus: 'all', // 'all' | 'unreplied' | 'replied'
+    rating: 'all',      // 'all' | '5' | '4' | '3' | 'low'
+    search: '',
+    sort: 'newest',
+    reviews: [],
+    activeReplyTarget: null
+  };
+
+  const subtitleEl = document.getElementById('reviews-subtitle');
+  const scopeSelectEl = document.getElementById('reviews-scope-select');
+  const syncBtnEl = document.getElementById('reviews-sync-btn');
+  const syncIconEl = document.getElementById('reviews-sync-icon');
+
+  const sortSelectEl = document.getElementById('reviews-sort-select');
+  const limitSelectEl = document.getElementById('reviews-limit-select');
+  const searchInputEl = document.getElementById('reviews-search-input');
+
+  const countAllEl = document.getElementById('count-all');
+  const countNeedsEl = document.getElementById('count-needs');
+  const countRepliedEl = document.getElementById('count-replied');
+  const summaryEl = document.getElementById('reviews-result-summary');
+  const feedEl = document.getElementById('reviews-feed-container');
+  const pagTopEl = document.getElementById('reviews-pagination-top');
+  const pagBottomEl = document.getElementById('reviews-pagination-bottom');
+  const jumpFormEl = document.getElementById('reviews-jump-form');
+  const jumpInputEl = document.getElementById('reviews-jump-input');
+
+  const replyModalEl = document.getElementById('reply-modal-overlay');
+  const replyModalTitleEl = document.getElementById('reply-modal-title');
+  const replyModalMetaEl = document.getElementById('reply-modal-meta');
+  const replyModalQuoteEl = document.getElementById('reply-modal-quote');
+  const replyModalTextareaEl = document.getElementById('reply-modal-textarea');
+  const replyModalAiBtnEl = document.getElementById('reply-modal-ai-btn');
+  const replyModalErrorEl = document.getElementById('reply-modal-error');
+  const replyModalSubmitEl = document.getElementById('reply-modal-submit');
+  const replyModalCancelEl = document.getElementById('reply-modal-cancel');
+  const replyModalCloseEl = document.getElementById('reply-modal-close');
+
+  function getEffectiveBusinessParam() {
+    if (state.scope === 'all') return 'all';
+    return state.businessId || localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID) || 'all';
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function renderStars(n) {
+    const count = Math.max(1, Math.min(5, Number(n) || 5));
+    return '<span class="text-amber-400 text-xs">' + '★'.repeat(count) + '</span><span class="text-slate-200 text-xs">' + '★'.repeat(5 - count) + '</span>';
+  }
+
+  function buildPageList(current, total) {
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const pages = new Set([1, total, current - 1, current, current + 1]);
+    const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+    const out = [];
+    for (let i = 0; i < sorted.length; i++) {
+      if (i > 0 && sorted[i] - sorted[i - 1] > 1) out.push('...');
+      out.push(sorted[i]);
+    }
+    return out;
+  }
+
+  function renderPaginationBar(targetEl) {
+    if (!targetEl) return;
+    const { page, totalPages } = state;
+    const items = buildPageList(page, totalPages);
+
+    const btnBase = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition';
+    const prevDisabled = page <= 1 ? 'opacity-40 pointer-events-none' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50';
+    const nextDisabled = page >= totalPages ? 'opacity-40 pointer-events-none' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50';
+
+    let html = `
+      <button type="button" data-page="${page - 1}" class="${btnBase} ${prevDisabled}">Prev</button>
+    `;
+
+    for (const item of items) {
+      if (item === '...') {
+        html += `<span class="px-1.5 text-xs text-slate-400">...</span>`;
+      } else {
+        const activeClass =
+          item === page
+            ? 'bg-blue-600 border-blue-600 text-white font-bold'
+            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50';
+        html += `<button type="button" data-page="${item}" class="${btnBase} ${activeClass}">${item}</button>`;
+      }
     }
 
-    this.bindEvents();
+    html += `
+      <button type="button" data-page="${page + 1}" class="${btnBase} ${nextDisabled}">Next</button>
+    `;
 
-    setTimeout(async () => {
-      await this.loadReviews();
-    }, 300);
-  },
-
-  bindEvents() {
-    const tabContainer = document.getElementById('filter-tabs');
-    if (tabContainer) {
-      tabContainer.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-filter]');
-        if (!btn) return;
-        this.activeFilter = btn.dataset.filter;
-        this.updateTabStyles();
-        this.renderReviews();
+    targetEl.innerHTML = html;
+    targetEl.querySelectorAll('button[data-page]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetPage = Number(btn.dataset.page);
+        if (targetPage >= 1 && targetPage <= state.totalPages && targetPage !== state.page) {
+          state.page = targetPage;
+          loadReviews(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       });
-    }
-
-    window.addEventListener('sjbs_business_changed', () => {
-      this.loadReviews();
     });
+  }
 
-    const overlay = document.getElementById('drawer-overlay');
-    if (overlay) {
-      overlay.addEventListener('click', () => this.closeDrawer());
+  function renderFeed() {
+    if (!feedEl) return;
+
+    const startIdx = state.totalCount === 0 ? 0 : (state.page - 1) * state.limit + 1;
+    const endIdx = Math.min(state.totalCount, state.page * state.limit);
+
+    if (summaryEl) {
+      summaryEl.textContent =
+        state.totalCount === 0
+          ? 'No reviews match your current filters'
+          : `Showing ${startIdx.toLocaleString('en-IN')}–${endIdx.toLocaleString('en-IN')} of ${state.totalCount.toLocaleString('en-IN')} reviews (Page ${state.page.toLocaleString('en-IN')} of ${state.totalPages.toLocaleString('en-IN')})`;
     }
-  },
 
-  async loadReviews() {
-    const userId = Auth.getUserId();
-    const businessId = localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID);
-    const container = document.getElementById('reviews-feed-container');
+    if (jumpInputEl) {
+      jumpInputEl.max = String(state.totalPages);
+      jumpInputEl.placeholder = String(state.page);
+    }
 
-    if (!container) return;
+    renderPaginationBar(pagTopEl);
+    renderPaginationBar(pagBottomEl);
 
-    if (!businessId) {
-      container.innerHTML = `
-        <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center space-y-3 shadow-xs">
-          <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-lg">
-            <i class="fa-solid fa-store"></i>
-          </div>
-          <p class="text-sm font-bold text-slate-900">No Business Location Selected</p>
-          <p class="text-xs text-slate-500">Please choose a business from the top dropdown.</p>
+    if (!state.reviews.length) {
+      feedEl.innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-2 shadow-xs">
+          <h3 class="text-base font-bold text-slate-900">No reviews found</h3>
+          <p class="text-xs text-slate-500">Try clearing your search or changing the star rating / reply status filter.</p>
         </div>
       `;
       return;
     }
 
-    container.innerHTML = `
-      <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center space-y-3 shadow-xs">
-        <i class="fa-solid fa-spinner fa-spin text-2xl text-blue-600"></i>
-        <p class="text-xs font-semibold text-slate-500">Syncing live reviews from Google Business Profile...</p>
-      </div>
-    `;
+    feedEl.innerHTML = state.reviews
+      .map((rev, idx) => {
+        const hasReply = Boolean(rev.reply);
+        return `
+          <article class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-bold text-slate-900">${rev.reviewerName}</span>
+                  ${renderStars(rev.starRating)}
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${rev.locationName}</span>
+                </div>
+                <div class="text-[11px] text-slate-400">${formatDate(rev.updateTime)}</div>
+              </div>
 
-    try {
-      const res = await fetch(`${CONFIG.API_BASE_URL}/api/reviews/all?userId=${userId}&businessId=${businessId}`);
-      if (!res.ok) throw new Error('Failed to fetch reviews');
+              <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                hasReply
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-amber-50 text-amber-700'
+              }">${hasReply ? 'Replied' : 'Needs Reply'}</span>
+            </div>
 
-      const data = await res.json();
-      this.allReviews = data.reviews || [];
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line">${rev.comment || '<span class="italic text-slate-400">No written comment</span>'}</p>
 
-      document.getElementById('count-needsyou').textContent = data.counts.needsYou;
-      document.getElementById('count-all').textContent = data.counts.all;
-      document.getElementById('count-replied').textContent = data.counts.replied;
+            ${
+              hasReply
+                ? `<div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-700">
+                     <div class="font-bold text-slate-900 mb-1">Owner Reply</div>
+                     <div class="whitespace-pre-line">${rev.reply}</div>
+                   </div>`
+                : `<div class="pt-1 flex flex-wrap items-center gap-2">
+                     <button type="button" data-open-reply="${idx}" class="btn-blue px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs">
+                       ${rev.aiDraftReply ? 'Review AI Draft & Reply' : 'Write Reply'}
+                     </button>
+                     <button type="button" data-gen-draft="${idx}" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+                       ${rev.aiDraftReply ? 'View Saved Draft' : 'Generate AI Draft'}
+                     </button>
+                   </div>`
+            }
+          </article>
+        `;
+      })
+      .join('');
 
-      const subheader = document.getElementById('reviews-subheader-count');
-      if (subheader) subheader.textContent = `${data.counts.needsYou} need reply`;
-
-      this.updateTabStyles();
-      this.renderReviews();
-    } catch (err) {
-      console.error('Error loading reviews:', err);
-      container.innerHTML = `
-        <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center space-y-3 shadow-xs">
-          <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto text-lg">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-          </div>
-          <p class="text-base font-bold text-slate-900">Unable to load Google reviews</p>
-          <p class="text-xs text-slate-500">Please verify your Google profile connection or try refreshing.</p>
-        </div>
-      `;
-    }
-  },
-
-  updateTabStyles() {
-    const tabs = document.querySelectorAll('[data-filter]');
-    tabs.forEach(tab => {
-      const filter = tab.dataset.filter;
-      if (filter === this.activeFilter) {
-        tab.className = 'py-2.5 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-xs border border-slate-200/80 transition';
-      } else {
-        tab.className = 'py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
-      }
+    feedEl.querySelectorAll('[data-open-reply]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rev = state.reviews[Number(btn.dataset.openReply)];
+        if (rev) openReplyModal(rev, false);
+      });
     });
-  },
 
-  getAvatarColor(name) {
-    const colors = ['bg-emerald-500', 'bg-purple-500', 'bg-blue-500', 'bg-amber-500', 'bg-rose-500', 'bg-teal-500'];
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) hash += name.charCodeAt(i);
-    return colors[hash % colors.length];
-  },
+    feedEl.querySelectorAll('[data-gen-draft]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const rev = state.reviews[Number(btn.dataset.genDraft)];
+        if (!rev) return;
+        if (rev.aiDraftReply) {
+          openReplyModal(rev, false);
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Generating...';
+        await requestAiDraftForReview(rev);
+        btn.disabled = false;
+        openReplyModal(rev, false);
+      });
+    });
+  }
 
-  getInitials(name) {
-    const parts = name.trim().split(' ').filter(Boolean);
-    if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-    return 'G';
-  },
-
-  formatTimestamp(dateStr) {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    const diffDays = Math.floor((new Date() - date) / (1000 * 60 * 60 * 24));
-    if (diffDays <= 0) return 'Today';
-    return `${diffDays}d`;
-  },
-
-  renderReviews() {
-    const container = document.getElementById('reviews-feed-container');
-    if (!container) return;
-
-    let filtered = [];
-    if (this.activeFilter === 'needsYou') {
-      filtered = this.allReviews.filter(r => !r.reply);
-    } else if (this.activeFilter === 'replied') {
-      filtered = this.allReviews.filter(r => r.reply);
-    } else {
-      filtered = this.allReviews;
-    }
-
-    if (filtered.length === 0) {
-      if (this.activeFilter === 'needsYou') {
-        container.innerHTML = `
-          <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center space-y-3 shadow-xs">
-            <div class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-lg">
-              <i class="fa-solid fa-circle-check"></i>
-            </div>
-            <p class="text-base font-bold text-slate-900">You're all caught up!</p>
-            <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">Every review for this location has been responded to.</p>
-          </div>
-        `;
-      } else if (this.activeFilter === 'replied') {
-        container.innerHTML = `
-          <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center space-y-3 shadow-xs">
-            <div class="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto text-lg">
-              <i class="fa-solid fa-reply"></i>
-            </div>
-            <p class="text-base font-bold text-slate-900">No replied reviews yet</p>
-            <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">Select "Needs you" to write and post your first reply.</p>
-          </div>
-        `;
-      } else {
-        container.innerHTML = `
-          <div class="bg-white border border-slate-200/80 rounded-3xl p-10 text-center space-y-3 shadow-xs">
-            <p class="text-base font-bold text-slate-900">No Google reviews found</p>
-          </div>
-        `;
-      }
-      return;
-    }
-
-    container.innerHTML = `
-      <div class="bg-white border border-slate-200/80 rounded-3xl divide-y divide-slate-100 shadow-xs overflow-hidden">
-        ${filtered.map(r => `
-          <div onclick="ReviewsPage.openDrawer('${r.reviewId}')" class="p-4 sm:p-5 hover:bg-slate-50/60 cursor-pointer transition space-y-2">
-            <div class="flex items-start justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-full ${this.getAvatarColor(r.reviewerName)} text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                  ${this.getInitials(r.reviewerName)}
-                </div>
-                <div>
-                  <p class="font-bold text-slate-900 text-sm">${r.reviewerName}</p>
-                  <div class="flex items-center space-x-2 mt-0.5">
-                    <div class="flex items-center space-x-0.5 text-amber-400 text-xs">
-                      ${Array.from({length: 5}, (_, i) => `<i class="fa-${i < r.starRating ? 'solid' : 'regular'} fa-star"></i>`).join('')}
-                    </div>
-                    ${r.reply ? `<span class="bg-emerald-50 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-100">Replied</span>` : ''}
-                  </div>
-                </div>
-              </div>
-              <span class="text-xs text-slate-400 font-medium">${this.formatTimestamp(r.updateTime)}</span>
-            </div>
-            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed pl-13 line-clamp-2">${r.comment || 'No comment provided.'}</p>
-          </div>
-        `).join('')}
-      </div>
-    `;
-  },
-
-  openDrawer(reviewId) {
-    const review = this.allReviews.find(r => r.reviewId === reviewId);
-    if (!review) return;
-
-    this.currentEditingReviewId = reviewId;
-    const content = document.getElementById('drawer-content');
-    const drawer = document.getElementById('review-drawer');
-    const overlay = document.getElementById('drawer-overlay');
-
-    if (!content || !drawer || !overlay) return;
-
-    const isReplied = Boolean(review.reply);
-
-    content.innerHTML = `
-      <div class="flex items-start justify-between">
-        <div class="flex items-center space-x-3">
-          <div class="w-12 h-12 rounded-full ${this.getAvatarColor(review.reviewerName)} text-white flex items-center justify-center font-bold text-sm shadow-xs">
-            ${this.getInitials(review.reviewerName)}
-          </div>
-          <div>
-            <h3 class="font-bold text-slate-900 text-base">${review.reviewerName}</h3>
-            <div class="flex items-center space-x-2 text-xs text-slate-400 mt-0.5">
-              <div class="flex items-center space-x-0.5 text-amber-400">
-                ${Array.from({length: 5}, (_, i) => `<i class="fa-${i < review.starRating ? 'solid' : 'regular'} fa-star"></i>`).join('')}
-              </div>
-              <span>• ${this.formatTimestamp(review.updateTime)} ago</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex items-center space-x-3">
-          ${isReplied ? 
-            `<span class="bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1 rounded-full border border-emerald-100">Replied</span>` : 
-            `<span class="bg-amber-50 text-amber-700 text-xs font-bold px-3 py-1 rounded-full border border-amber-100">Needs reply</span>`
-          }
-          <button onclick="ReviewsPage.closeDrawer()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-      </div>
-
-      <div class="bg-slate-50 border border-slate-200/60 rounded-2xl p-4 text-sm text-slate-800 leading-relaxed">
-        ${review.comment || 'No comment provided.'}
-      </div>
-
-      <div id="drawer-reply-area">
-        ${isReplied ? this.renderRepliedState(review) : this.renderUnrepliedState(review)}
-      </div>
-    `;
-
-    drawer.classList.remove('drawer-closed');
-    drawer.classList.add('drawer-open');
-    overlay.classList.remove('drawer-hidden');
-    overlay.classList.add('drawer-visible');
-  },
-
-  renderUnrepliedState(review) {
-    return `
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-4 shadow-xs">
-        <textarea id="drawer-reply-input" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed" rows="5" placeholder="Write a reply..."></textarea>
-        <div class="flex justify-end">
-          <button id="send-reply-btn" onclick="ReviewsPage.submitReply('${review.reviewId}')" class="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center space-x-2 transition shadow-xs">
-            <span>Send reply</span>
-          </button>
-        </div>
-      </div>
-    `;
-  },
-
-  renderRepliedState(review) {
-    return `
-      <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-blue-600">Your reply</span>
-          <button onclick="ReviewsPage.enableEditMode('${review.reviewId}')" class="text-xs font-bold text-slate-500 hover:text-slate-800 transition">Edit</button>
-        </div>
-        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${review.reply}</p>
-      </div>
-    `;
-  },
-
-  enableEditMode(reviewId) {
-    const review = this.allReviews.find(r => r.reviewId === reviewId);
-    if (!review) return;
-
-    const area = document.getElementById('drawer-reply-area');
-    if (!area) return;
-
-    area.innerHTML = `
-      <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-4 shadow-xs">
-        <textarea id="drawer-reply-input" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed" rows="5">${review.reply || ''}</textarea>
-        <div class="flex items-center justify-end space-x-3">
-          <button onclick="ReviewsPage.cancelEdit('${reviewId}')" class="text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition">Cancel</button>
-          <button id="send-reply-btn" onclick="ReviewsPage.submitReply('${reviewId}')" class="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition shadow-xs inline-flex items-center space-x-2">
-            <span>Send reply</span>
-          </button>
-        </div>
-      </div>
-    `;
-  },
-
-  cancelEdit(reviewId) {
-    const review = this.allReviews.find(r => r.reviewId === reviewId);
-    if (!review) return;
-
-    const area = document.getElementById('drawer-reply-area');
-    if (area) {
-      area.innerHTML = this.renderRepliedState(review);
-    }
-  },
-
-  closeDrawer() {
-    const drawer = document.getElementById('review-drawer');
-    const overlay = document.getElementById('drawer-overlay');
-    if (drawer && overlay) {
-      drawer.classList.remove('drawer-open');
-      drawer.classList.add('drawer-closed');
-      overlay.classList.remove('drawer-visible');
-      overlay.classList.add('drawer-hidden');
-    }
-  },
-
-  async submitReply(reviewId) {
-    const userId = Auth.getUserId();
-    const businessId = localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID);
-    const textarea = document.getElementById('drawer-reply-input');
-    const sendBtn = document.getElementById('send-reply-btn');
-
-    if (!textarea) return;
-
-    const replyText = textarea.value.trim();
-    if (!replyText) {
-      alert('Reply text cannot be empty');
-      return;
-    }
-
-    if (sendBtn) {
-      sendBtn.disabled = true;
-      sendBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i> <span>Posting to Google...</span>`;
-    }
-
+  async function requestAiDraftForReview(rev) {
     try {
-      const res = await fetch(`${CONFIG.API_BASE_URL}/api/reviews/reply`, {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/api/reviews/draft`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, businessId, reviewId, replyText })
+        body: JSON.stringify({
+          userId,
+          businessId: rev.locationId,
+          reviewId: rev.reviewId,
+          reviewerName: rev.reviewerName,
+          starRating: rev.starRating,
+          comment: rev.comment
+        })
       });
-
-      if (res.ok) {
-        this.closeDrawer();
-        await this.loadReviews();
+      const data = await res.json();
+      if (res.ok && data.draftText) {
+        rev.aiDraftReply = data.draftText;
+        renderFeed();
       } else {
-        const errorData = await res.json();
-        alert(`Failed to post reply: ${errorData.error || 'Please try again.'}`);
-        if (sendBtn) {
-          sendBtn.disabled = false;
-          sendBtn.innerHTML = `<span>Send reply</span>`;
-        }
+        openReplyModal(rev, false, data.error || 'Could not generate AI draft right now.');
       }
-    } catch (e) {
-      alert('Network error posting reply.');
-      if (sendBtn) {
-        sendBtn.disabled = false;
-        sendBtn.innerHTML = `<span>Send reply</span>`;
-      }
+    } catch (_) {
+      openReplyModal(rev, false, 'Network error while generating AI draft.');
     }
   }
-};
 
-document.addEventListener('DOMContentLoaded', () => ReviewsPage.init());
+  function openReplyModal(rev, autoGenerate = false, errorMsg = '') {
+    if (!replyModalEl) return;
+    state.activeReplyTarget = rev;
+    if (replyModalTitleEl) replyModalTitleEl.textContent = `Reply to ${rev.reviewerName}`;
+    if (replyModalMetaEl) replyModalMetaEl.textContent = `${rev.locationName} · ${rev.starRating}★`;
+    if (replyModalQuoteEl) replyModalQuoteEl.textContent = rev.comment || 'No written comment';
+    if (replyModalTextareaEl) replyModalTextareaEl.value = rev.aiDraftReply || '';
+    if (replyModalErrorEl) {
+      if (errorMsg) {
+        replyModalErrorEl.textContent = errorMsg;
+        replyModalErrorEl.classList.remove('hidden');
+      } else {
+        replyModalErrorEl.classList.add('hidden');
+      }
+    }
+    replyModalEl.classList.remove('hidden');
+    replyModalEl.classList.add('flex');
+
+    if (autoGenerate && !rev.aiDraftReply) {
+      replyModalAiBtnEl?.click();
+    }
+  }
+
+  function closeReplyModal() {
+    if (!replyModalEl) return;
+    replyModalEl.classList.add('hidden');
+    replyModalEl.classList.remove('flex');
+    state.activeReplyTarget = null;
+  }
+
+  async function loadReviews(syncFromGoogle = false) {
+    if (syncFromGoogle && syncIconEl) {
+      syncIconEl.classList.add('fa-spin');
+    }
+
+    const params = new URLSearchParams({
+      userId,
+      businessId: getEffectiveBusinessParam(),
+      page: String(state.page),
+      limit: String(state.limit),
+      replyStatus: state.replyStatus,
+      rating: state.rating,
+      search: state.search,
+      sort: state.sort,
+      sync: syncFromGoogle ? 'true' : 'false',
+      t: String(Date.now())
+    });
+
+    try {
+      const res = await fetch(`${CONFIG.API_BASE_URL}/api/reviews/list?${params.toString()}`, {
+        headers: { 'Cache-Control': 'no-cache' }
+      });
+      if (!res.ok) throw new Error('Failed to load reviews');
+      const data = await res.json();
+
+      state.reviews = Array.isArray(data.reviews) ? data.reviews : [];
+      state.totalCount = Number(data.totalCount) || 0;
+      state.totalPages = Math.max(1, Number(data.totalPages) || 1);
+      state.page = Math.min(state.page, state.totalPages);
+
+      const counts = data.counts || { all: 0, needsYou: 0, replied: 0 };
+      if (countAllEl) countAllEl.textContent = Number(counts.all || 0).toLocaleString('en-IN');
+      if (countNeedsEl) countNeedsEl.textContent = Number(counts.needsYou || 0).toLocaleString('en-IN');
+      if (countRepliedEl) countRepliedEl.textContent = Number(counts.replied || 0).toLocaleString('en-IN');
+
+      if (subtitleEl) {
+        const scopeText = state.scope === 'all' ? 'all connected franchise locations' : (localStorage.getItem(CONFIG.STORAGE_KEYS.BUSINESS_NAME) || 'selected location');
+        subtitleEl.textContent = `${Number(counts.all || 0).toLocaleString('en-IN')} total reviews synced for ${scopeText}.`;
+      }
+
+      renderFeed();
+    } catch (err) {
+      console.error('Reviews load error:', err);
+      if (feedEl) {
+        feedEl.innerHTML = `<div class="bg-white border border-rose-200 rounded-2xl p-6 text-center text-xs text-rose-600">Could not load reviews. Please try syncing again.</div>`;
+      }
+    } finally {
+      if (syncIconEl) syncIconEl.classList.remove('fa-spin');
+    }
+  }
+
+  function bindEvents() {
+    scopeSelectEl?.addEventListener('change', (e) => {
+      state.scope = e.target.value;
+      state.page = 1;
+      loadReviews(false);
+    });
+
+    syncBtnEl?.addEventListener('click', () => loadReviews(true));
+
+    document.querySelectorAll('.rev-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.replyStatus = btn.dataset.replyTab;
+        state.page = 1;
+        document.querySelectorAll('.rev-tab').forEach((b) => {
+          b.className =
+            b.dataset.replyTab === state.replyStatus
+              ? 'rev-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition'
+              : 'rev-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+        });
+        loadReviews(false);
+      });
+    });
+
+    document.querySelectorAll('.star-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.rating = btn.dataset.ratingFilter;
+        state.page = 1;
+        document.querySelectorAll('.star-pill').forEach((b) => {
+          b.className =
+            b.dataset.ratingFilter === state.rating
+              ? 'star-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white transition'
+              : 'star-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        });
+        loadReviews(false);
+      });
+    });
+
+    sortSelectEl?.addEventListener('change', (e) => {
+      state.sort = e.target.value;
+      state.page = 1;
+      loadReviews(false);
+    });
+
+    limitSelectEl?.addEventListener('change', (e) => {
+      state.limit = Number(e.target.value) || 25;
+      state.page = 1;
+      loadReviews(false);
+    });
+
+    let searchTimer = null;
+    searchInputEl?.addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.search = e.target.value.trim();
+        state.page = 1;
+        loadReviews(false);
+      }, 350);
+    });
+
+    jumpFormEl?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const target = Number(jumpInputEl?.value);
+      if (target >= 1 && target <= state.totalPages) {
+        state.page = target;
+        loadReviews(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    replyModalCloseEl?.addEventListener('click', closeReplyModal);
+    replyModalCancelEl?.addEventListener('click', closeReplyModal);
+    replyModalEl?.addEventListener('click', (e) => {
+      if (e.target === replyModalEl) closeReplyModal();
+    });
+
+    replyModalAiBtnEl?.addEventListener('click', async () => {
+      const rev = state.activeReplyTarget;
+      if (!rev) return;
+      replyModalAiBtnEl.disabled = true;
+      replyModalAiBtnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[11px]"></i> <span>Generating...</span>`;
+      try {
+        const res = await fetch(`${CONFIG.API_BASE_URL}/api/reviews/draft`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId,
+            businessId: rev.locationId,
+            reviewId: rev.reviewId,
+            reviewerName: rev.reviewerName,
+            starRating: rev.starRating,
+            comment: rev.comment
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.draftText) {
+          rev.aiDraftReply = data.draftText;
+          if (replyModalTextareaEl) replyModalTextareaEl.value = data.draftText;
+          if (replyModalErrorEl) replyModalErrorEl.classList.add('hidden');
+        } else if (replyModalErrorEl) {
+          replyModalErrorEl.textContent = data.error || 'Could not generate AI draft.';
+          replyModalErrorEl.classList.remove('hidden');
+        }
+      } catch (_) {
+        if (replyModalErrorEl) {
+          replyModalErrorEl.textContent = 'Network error generating AI draft.';
+          replyModalErrorEl.classList.remove('hidden');
+        }
+      } finally {
+        replyModalAiBtnEl.disabled = false;
+        replyModalAiBtnEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i> <span>Generate AI Draft</span>`;
+      }
+    });
+
+    replyModalSubmitEl?.addEventListener('click', async () => {
+      const rev = state.activeReplyTarget;
+      const text = replyModalTextareaEl?.value?.trim() || '';
+      if (!rev) return;
+      if (!text) {
+        if (replyModalErrorEl) {
+          replyModalErrorEl.textContent = 'Please enter a reply before posting.';
+          replyModalErrorEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      replyModalSubmitEl.disabled = true;
+      replyModalSubmitEl.textContent = 'Posting...';
+
+      try {
+        const res = await fetch(`${CONFIG.API_BASE_URL}/api/reviews/reply`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId,
+            businessId: rev.locationId,
+            reviewId: rev.reviewId,
+            replyText: text
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          closeReplyModal();
+          await loadReviews(false);
+        } else if (replyModalErrorEl) {
+          replyModalErrorEl.textContent = data.error || 'Failed to post reply.';
+          replyModalErrorEl.classList.remove('hidden');
+        }
+      } catch (_) {
+        if (replyModalErrorEl) {
+          replyModalErrorEl.textContent = 'Network error posting reply.';
+          replyModalErrorEl.classList.remove('hidden');
+        }
+      } finally {
+        replyModalSubmitEl.disabled = false;
+        replyModalSubmitEl.textContent = 'Post Reply';
+      }
+    });
+
+    window.addEventListener('sjbs_business_changed', (e) => {
+      state.businessId =
+        e.detail?.businessId || localStorage.getItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID) || 'all';
+      state.page = 1;
+      loadReviews(false);
+    });
+  }
+
+  bindEvents();
+  setTimeout(() => loadReviews(false), 200);
+});
