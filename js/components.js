@@ -88,6 +88,61 @@ function initHeaderEvents() {
   }
 }
 
+function initSupportContactEvents() {
+  const contactBtn = document.getElementById('support-contact-btn');
+  const copyBtn = document.getElementById('copy-support-email-btn');
+  const copyLabel = document.getElementById('copy-support-email-label');
+
+  const supportEmail = 'sj.business.solutions.2@gmail.com';
+  const subject = 'SJbs.AI Support';
+
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '')
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  if (contactBtn) {
+    if (isMobile) {
+      // Mobile: native mailto opens Gmail / default mail app cleanly
+      contactBtn.href = `mailto:${supportEmail}?subject=${encodeURIComponent(subject)}`;
+      contactBtn.removeAttribute('target');
+      contactBtn.removeAttribute('rel');
+    } else {
+      // Desktop / PC: open Gmail web compose directly in a new tab
+      const gmailWebUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(supportEmail)}&su=${encodeURIComponent(subject)}`;
+      contactBtn.href = gmailWebUrl;
+      contactBtn.target = '_blank';
+      contactBtn.rel = 'noopener noreferrer';
+    }
+  }
+
+  if (copyBtn && copyLabel) {
+    copyBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const emailToCopy = copyBtn.getAttribute('data-email') || supportEmail;
+      try {
+        await navigator.clipboard.writeText(emailToCopy);
+        copyLabel.textContent = 'Copied to clipboard!';
+        copyBtn.classList.add('text-emerald-600');
+        setTimeout(() => {
+          copyLabel.textContent = emailToCopy;
+          copyBtn.classList.remove('text-emerald-600');
+        }, 2000);
+      } catch (err) {
+        // Fallback copy for older browsers
+        const tempInput = document.createElement('input');
+        tempInput.value = emailToCopy;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        copyLabel.textContent = 'Copied to clipboard!';
+        setTimeout(() => {
+          copyLabel.textContent = emailToCopy;
+        }, 2000);
+      }
+    });
+  }
+}
+
 function initProModalAndActiveLinks() {
   const currentPage = window.location.pathname.split('/').pop().replace('.html', '') || 'inbox';
 
@@ -318,6 +373,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   initHeaderEvents();
+  initSupportContactEvents();
   initProModalAndActiveLinks();
   initBusinessContext();
 
