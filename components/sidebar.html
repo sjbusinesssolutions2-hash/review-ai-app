@@ -121,10 +121,16 @@
         <p class="font-bold text-slate-900 text-sm">Message Us</p>
         <p class="text-xs text-slate-500 leading-relaxed">Whether you have questions or feature requests we are always happy to support you.</p>
       </div>
-      <a href="mailto:sj.business.solutions.2@gmail.com?subject=SJbs.AI%20Support" class="btn-blue w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center space-x-2 shadow-xs transition">
-        <i class="fa-regular fa-comment-dots"></i>
-        <span>Tell us anything</span>
-      </a>
+      <div class="space-y-1.5">
+        <a id="support-contact-btn" href="mailto:sj.business.solutions.2@gmail.com?subject=SJbs.AI%20Support" class="btn-blue w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center space-x-2 shadow-xs transition">
+          <i class="fa-regular fa-comment-dots"></i>
+          <span>Tell us anything</span>
+        </a>
+        <button id="copy-support-email-btn" type="button" data-email="sj.business.solutions.2@gmail.com" class="w-full py-1.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-blue-600 hover:bg-blue-100/50 inline-flex items-center justify-center space-x-1.5 transition">
+          <i class="fa-regular fa-copy text-[10px]"></i>
+          <span id="copy-support-email-label">sj.business.solutions.2@gmail.com</span>
+        </button>
+      </div>
     </div>
   </div>
 </aside>
