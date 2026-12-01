@@ -5,21 +5,45 @@
 <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 w-80 bg-white border-r border-slate-200 flex flex-col justify-between sidebar-closed overflow-y-auto">
   <div class="p-5 space-y-6">
     <div class="relative">
-      <button id="business-dropdown-btn" class="w-full bg-slate-50 border border-slate-200 hover:bg-slate-100/80 rounded-2xl p-3.5 flex items-center justify-between text-left transition">
-        <div class="overflow-hidden space-y-0.5">
+      <button id="business-dropdown-btn" type="button" class="w-full bg-slate-50 border border-slate-200 hover:bg-slate-100/80 rounded-2xl p-3.5 flex items-center justify-between text-left transition">
+        <div class="overflow-hidden space-y-0.5 pr-2">
           <p id="selected-business-name" class="text-sm font-bold text-slate-900 truncate">Loading Business...</p>
-          <div class="flex items-center space-x-2 text-xs text-slate-500">
+          <p id="selected-business-address" class="text-[11px] text-slate-500 truncate hidden"></p>
+          <div class="flex items-center space-x-2 text-xs text-slate-500 pt-0.5">
             <span id="selected-business-rating" class="font-semibold text-slate-700">--</span>
             <span id="selected-business-reviews"></span>
             <span id="selected-business-plan" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">--</span>
           </div>
         </div>
-        <i class="fa-solid fa-chevron-down text-slate-400 text-xs ml-2"></i>
+        <i class="fa-solid fa-chevron-down text-slate-400 text-xs shrink-0"></i>
       </button>
 
-      <div id="locations-menu" class="hidden absolute top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-2 space-y-1">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">Locations</div>
-        <div id="locations-list" class="space-y-1 max-h-60 overflow-y-auto"></div>
+      <div id="locations-menu" class="hidden absolute top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-2.5 space-y-2">
+        <div class="flex items-center justify-between px-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Locations</span>
+          <span id="locations-count-badge" class="text-[10px] font-semibold text-slate-400"></span>
+        </div>
+
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="location-search-input"
+            type="text"
+            placeholder="Search name, city, or address..."
+            autocomplete="off"
+            class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-7 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+          />
+          <button
+            id="location-search-clear"
+            type="button"
+            aria-label="Clear search"
+            class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs p-0.5"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div id="locations-list" class="space-y-1 max-h-64 overflow-y-auto pr-0.5"></div>
       </div>
     </div>
 
