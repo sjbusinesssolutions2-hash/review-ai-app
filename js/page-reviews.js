@@ -44,7 +44,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const replyModalMetaEl = document.getElementById('reply-modal-meta');
   const replyModalQuoteEl = document.getElementById('reply-modal-quote');
   const replyModalTextareaEl = document.getElementById('reply-modal-textarea');
-  const replyModalAiBtnEl = document.getElementById('reply-modal-ai-btn');
   const replyModalErrorEl = document.getElementById('reply-modal-error');
   const replyModalSubmitEl = document.getElementById('reply-modal-submit');
   const replyModalCancelEl = document.getElementById('reply-modal-cancel');
@@ -192,10 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
                    </div>`
                 : `<div class="pt-1 flex flex-wrap items-center gap-2">
                      <button type="button" data-open-reply="${idx}" class="btn-blue px-3.5 py-1.5 rounded-xl text-xs font-semibold shadow-xs">
-                       ${rev.aiDraftReply ? 'Review AI Draft & Reply' : 'Write Reply'}
-                     </button>
-                     <button type="button" data-gen-draft="${idx}" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
-                       ${rev.aiDraftReply ? 'View Saved Draft' : 'Generate AI Draft'}
+                       Write Reply
                      </button>
                    </div>`
             }
@@ -207,54 +203,12 @@ document.addEventListener('DOMContentLoaded', () => {
     feedEl.querySelectorAll('[data-open-reply]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const rev = state.reviews[Number(btn.dataset.openReply)];
-        if (rev) openReplyModal(rev, false);
-      });
-    });
-
-    feedEl.querySelectorAll('[data-gen-draft]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const rev = state.reviews[Number(btn.dataset.genDraft)];
-        if (!rev) return;
-        if (rev.aiDraftReply) {
-          openReplyModal(rev, false);
-          return;
-        }
-        btn.disabled = true;
-        btn.textContent = 'Generating...';
-        await requestAiDraftForReview(rev);
-        btn.disabled = false;
-        openReplyModal(rev, false);
+        if (rev) openReplyModal(rev);
       });
     });
   }
 
-  async function requestAiDraftForReview(rev) {
-    try {
-      const res = await fetch(`${CONFIG.API_BASE_URL}/api/reviews/draft`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId,
-          businessId: rev.locationId,
-          reviewId: rev.reviewId,
-          reviewerName: rev.reviewerName,
-          starRating: rev.starRating,
-          comment: rev.comment
-        })
-      });
-      const data = await res.json();
-      if (res.ok && data.draftText) {
-        rev.aiDraftReply = data.draftText;
-        renderFeed();
-      } else {
-        openReplyModal(rev, false, data.error || 'Could not generate AI draft right now.');
-      }
-    } catch (_) {
-      openReplyModal(rev, false, 'Network error while generating AI draft.');
-    }
-  }
-
-  function openReplyModal(rev, autoGenerate = false, errorMsg = '') {
+  function openReplyModal(rev, errorMsg = '') {
     if (!replyModalEl) return;
     state.activeReplyTarget = rev;
     const isEditing = Boolean(rev.reply);
@@ -267,7 +221,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (replyModalMetaEl) replyModalMetaEl.textContent = `${rev.locationName} · ${rev.starRating}★`;
     if (replyModalQuoteEl) replyModalQuoteEl.textContent = rev.comment || 'No written comment';
     if (replyModalTextareaEl) {
-      replyModalTextareaEl.value = isEditing ? rev.reply : (rev.aiDraftReply || '');
+      replyModalTextareaEl.value = isEditing ? rev.reply : '';
     }
     if (replyModalSubmitEl) {
       replyModalSubmitEl.textContent = isEditing ? 'Update Reply' : 'Post Reply';
@@ -282,10 +236,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     replyModalEl.classList.remove('hidden');
     replyModalEl.classList.add('flex');
-
-    if (autoGenerate && !rev.aiDraftReply && !isEditing) {
-      replyModalAiBtnEl?.click();
-    }
   }
 
   function closeReplyModal() {
@@ -419,44 +369,6 @@ document.addEventListener('DOMContentLoaded', () => {
     replyModalCancelEl?.addEventListener('click', closeReplyModal);
     replyModalEl?.addEventListener('click', (e) => {
       if (e.target === replyModalEl) closeReplyModal();
-    });
-
-    replyModalAiBtnEl?.addEventListener('click', async () => {
-      const rev = state.activeReplyTarget;
-      if (!rev) return;
-      replyModalAiBtnEl.disabled = true;
-      replyModalAiBtnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-[11px]"></i> <span>Generating...</span>`;
-      try {
-        const res = await fetch(`${CONFIG.API_BASE_URL}/api/reviews/draft`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId,
-            businessId: rev.locationId,
-            reviewId: rev.reviewId,
-            reviewerName: rev.reviewerName,
-            starRating: rev.starRating,
-            comment: rev.comment
-          })
-        });
-        const data = await res.json();
-        if (res.ok && data.draftText) {
-          rev.aiDraftReply = data.draftText;
-          if (replyModalTextareaEl) replyModalTextareaEl.value = data.draftText;
-          if (replyModalErrorEl) replyModalErrorEl.classList.add('hidden');
-        } else if (replyModalErrorEl) {
-          replyModalErrorEl.textContent = data.error || 'Could not generate AI draft.';
-          replyModalErrorEl.classList.remove('hidden');
-        }
-      } catch (_) {
-        if (replyModalErrorEl) {
-          replyModalErrorEl.textContent = 'Network error generating AI draft.';
-          replyModalErrorEl.classList.remove('hidden');
-        }
-      } finally {
-        replyModalAiBtnEl.disabled = false;
-        replyModalAiBtnEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i> <span>Generate AI Draft</span>`;
-      }
     });
 
     replyModalSubmitEl?.addEventListener('click', async () => {
