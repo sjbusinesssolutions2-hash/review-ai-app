@@ -10,7 +10,7 @@
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; color: #0f172a; }
     .btn-blue { background-color: #3b82f6; color: #ffffff; font-weight: 500; transition: background 0.2s ease; }
     .btn-blue:hover { background-color: #2563eb; }
-    
+
     #sidebar-overlay { transition: opacity 0.25s ease-in-out, visibility 0.25s ease-in-out; }
     #sidebar-overlay.overlay-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
     #sidebar-overlay.overlay-visible { opacity: 1; visibility: visible; pointer-events: auto; }
@@ -18,56 +18,154 @@
     #app-sidebar { transition: transform 0.25s ease-in-out; }
     #app-sidebar.sidebar-closed { transform: translateX(-100%); }
     #app-sidebar.sidebar-open { transform: translateX(0); }
-
-    /* Drawer Transition */
-    #drawer-overlay { transition: opacity 0.25s ease-in-out, visibility 0.25s ease-in-out; }
-    #drawer-overlay.drawer-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    #drawer-overlay.drawer-visible { opacity: 1; visibility: visible; pointer-events: auto; }
-
-    #review-drawer { transition: transform 0.25s ease-in-out; }
-    #review-drawer.drawer-closed { transform: translateX(100%); }
-    #review-drawer.drawer-open { transform: translateX(0); }
   </style>
 </head>
 <body class="min-h-screen bg-slate-50 flex flex-col selection:bg-blue-500 selection:text-white">
 
-  <!-- Component Containers -->
   <div id="header-container"></div>
   <div id="sidebar-container"></div>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-    <div class="space-y-1">
-      <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Reviews</h1>
-      <p id="reviews-subheader-count" class="text-xs sm:text-sm text-slate-500">0 need reply</p>
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-5">
+
+    <!-- Page Header -->
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Reviews</h1>
+        <p id="reviews-subtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">
+          Filter, search, and reply across your customer reviews.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="reviews-scope-select" class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="active">Active Location</option>
+          <option value="all">All Franchise Locations</option>
+        </select>
+
+        <button id="reviews-sync-btn" type="button" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xs transition">
+          <i id="reviews-sync-icon" class="fa-solid fa-rotate text-xs text-slate-600"></i>
+          <span>Sync Google</span>
+        </button>
+      </div>
     </div>
 
-    <!-- Screen-Wide Filter Pill Bar -->
-    <div class="w-full bg-slate-100/90 p-1.5 rounded-2xl grid grid-cols-3 gap-1 shadow-xs text-center" id="filter-tabs">
-      <button data-filter="needsYou" class="py-2.5 rounded-xl text-xs font-bold bg-white text-slate-900 shadow-xs border border-slate-200/80 transition">
-        Needs you · <span id="count-needsyou">0</span>
-      </button>
-      <button data-filter="all" class="py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
-        All · <span id="count-all">0</span>
-      </button>
-      <button data-filter="replied" class="py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
-        Replied · <span id="count-replied">0</span>
-      </button>
+    <!-- Filter & Search Bar -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Reply Status Tabs -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl">
+          <button type="button" data-reply-tab="all" class="rev-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition">
+            All <span id="count-all" class="ml-1 text-slate-500 font-semibold">0</span>
+          </button>
+          <button type="button" data-reply-tab="unreplied" class="rev-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
+            Needs Reply <span id="count-needs" class="ml-1 text-amber-600 font-bold">0</span>
+          </button>
+          <button type="button" data-reply-tab="replied" class="rev-tab px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
+            Replied <span id="count-replied" class="ml-1 text-emerald-700 font-semibold">0</span>
+          </button>
+        </div>
+
+        <!-- Sort & Page Size -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="reviews-sort-select" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="rating_asc">Lowest rating (1★–5★)</option>
+            <option value="rating_desc">Highest rating (5★–1★)</option>
+          </select>
+
+          <select id="reviews-limit-select" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="25" selected>25 / page</option>
+            <option value="50">50 / page</option>
+            <option value="100">100 / page</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <!-- Star Rating Pills -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-rating-filter="all" class="star-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white transition">All ★</button>
+          <button type="button" data-rating-filter="5" class="star-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">5★</button>
+          <button type="button" data-rating-filter="4" class="star-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">4★</button>
+          <button type="button" data-rating-filter="3" class="star-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">3★</button>
+          <button type="button" data-rating-filter="low" class="star-pill px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">1–3★</button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative flex-1 min-w-[210px] max-w-xs">
+          <i class="fa-solid fa-magnifying-glass text-xs text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="reviews-search-input" type="text" placeholder="Search reviewer or review text..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+      </div>
+    </section>
+
+    <!-- Pagination Summary & Controls (Top) -->
+    <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+      <div id="reviews-result-summary">Loading reviews...</div>
+      <div id="reviews-pagination-top" class="flex flex-wrap items-center gap-1.5"></div>
     </div>
 
-    <!-- Feed Container -->
-    <div id="reviews-feed-container" class="space-y-4"></div>
+    <!-- Reviews Feed -->
+    <section id="reviews-feed-container" class="space-y-3">
+      <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-2 shadow-xs">
+        <i class="fa-solid fa-spinner fa-spin text-xl text-blue-600"></i>
+        <p class="text-xs font-medium text-slate-500">Loading paginated reviews...</p>
+      </div>
+    </section>
+
+    <!-- Pagination Controls (Bottom + Jump to Page) -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+      <div id="reviews-pagination-bottom" class="flex flex-wrap items-center gap-1.5"></div>
+
+      <form id="reviews-jump-form" class="flex items-center gap-2 text-xs">
+        <span class="text-slate-500">Go to page</span>
+        <input id="reviews-jump-input" type="number" min="1" class="w-20 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold transition">Go</button>
+      </form>
+    </div>
+
   </main>
 
-  <!-- Right-to-Left Slide Drawer Overlay -->
-  <div id="drawer-overlay" class="fixed inset-0 bg-slate-900/40 z-50 drawer-hidden"></div>
+  <!-- Reply Composer Modal -->
+  <div id="reply-modal-overlay" class="fixed inset-0 bg-slate-900/40 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="reply-modal-title" class="text-base font-bold text-slate-900">Reply to Review</h3>
+          <p id="reply-modal-meta" class="text-xs text-slate-500 mt-0.5">—</p>
+        </div>
+        <button id="reply-modal-close" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
 
-  <!-- Slide-Over Drawer Container -->
-  <div id="review-drawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-white border-l border-slate-200 shadow-2xl drawer-closed flex flex-col justify-between overflow-y-auto">
-    <div id="drawer-content" class="p-6 space-y-6"></div>
+      <div id="reply-modal-quote" class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-xs text-slate-700 italic"></div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="reply-modal-textarea" class="text-xs font-semibold text-slate-700">Your reply</label>
+          <button id="reply-modal-ai-btn" type="button" class="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700">
+            <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+            <span>Generate AI Draft</span>
+          </button>
+        </div>
+        <textarea id="reply-modal-textarea" rows="4" class="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Write a helpful reply..."></textarea>
+      </div>
+
+      <p id="reply-modal-error" class="text-xs text-rose-600 font-medium hidden"></p>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="reply-modal-cancel" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+          Cancel
+        </button>
+        <button id="reply-modal-submit" type="button" class="btn-blue px-4 py-2 rounded-xl text-xs font-semibold shadow-xs">
+          Post Reply
+        </button>
+      </div>
+    </div>
   </div>
 
-  <!-- Unified JS Scripts -->
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/navigation.js"></script>
