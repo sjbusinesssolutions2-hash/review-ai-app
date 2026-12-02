@@ -268,8 +268,8 @@
             if (Array.isArray(data.user.locations) && data.user.locations.length > 0) {
               const primaryLoc = data.user.locations[0];
               localStorage.setItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID, primaryLoc.locationId || primaryLoc._id);
-              localStorage.setItem(CONFIG.STORAGE_KEYS.BUSINESS_NAME, primaryLoc.locationName || 'SJbs Demo Flagship Store (Pro)');
-              localStorage.setItem(CONFIG.STORAGE_KEYS.BUSINESS_PLAN, primaryLoc.subscriptionStatus || 'pro');
+              localStorage.setItem(CONFIG.STORAGE_KEYS.BUSINESS_NAME, primaryLoc.locationName || 'SJbs Demo Store');
+              localStorage.setItem(CONFIG.STORAGE_KEYS.BUSINESS_PLAN, primaryLoc.subscriptionStatus || 'free');
             }
           }
 
