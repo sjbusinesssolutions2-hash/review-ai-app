@@ -45,6 +45,9 @@ const Auth = {
         const data = await res.json();
         if (data.success && data.user) {
           localStorage.setItem(CONFIG.STORAGE_KEYS.USER_DATA, JSON.stringify(data.user));
+          if (data.user.displayName) {
+            localStorage.setItem(CONFIG.STORAGE_KEYS.USER_NAME, data.user.displayName);
+          }
         }
       }
     } catch (err) {
