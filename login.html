@@ -100,6 +100,66 @@
         </a>
       </div>
 
+      <!-- Divider -->
+      <div class="relative flex items-center justify-center">
+        <div class="border-t border-slate-200 w-full"></div>
+        <span class="bg-white px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">Or Test / Reviewer Access</span>
+        <div class="border-t border-slate-200 w-full"></div>
+      </div>
+
+      <!-- Reviewer / Razorpay Test Account Sign-In Form -->
+      <form id="demo-login-form" class="text-left space-y-3.5 bg-slate-50/90 border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800">Test Account Login</span>
+          <button
+            type="button"
+            id="fill-demo-creds-btn"
+            class="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+          >
+            Auto-fill test credentials
+          </button>
+        </div>
+
+        <div class="space-y-2.5">
+          <div>
+            <label for="demo-email" class="block text-[11px] font-semibold text-slate-600 mb-1">Test Email</label>
+            <input
+              id="demo-email"
+              name="email"
+              type="email"
+              required
+              placeholder="reviewer@sjbs.ai"
+              autocomplete="username"
+              class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label for="demo-password" class="block text-[11px] font-semibold text-slate-600 mb-1">Test Password</label>
+            <input
+              id="demo-password"
+              name="password"
+              type="password"
+              required
+              placeholder="••••••••••••"
+              autocomplete="current-password"
+              class="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
+
+        <div id="demo-login-error" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
+
+        <button
+          type="submit"
+          id="demo-login-submit"
+          class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center space-x-2 shadow-xs transition disabled:opacity-60"
+        >
+          <i class="fa-solid fa-key text-xs"></i>
+          <span id="demo-login-btn-text">Sign in with Test Account</span>
+        </button>
+      </form>
+
       <p class="text-[11px] text-slate-400">
         By signing in, you agree to our <a href="terms.html" class="text-blue-600 hover:underline">Terms of Service</a> and <a href="privacy.html" class="text-blue-600 hover:underline">Privacy Policy</a>.
       </p>
@@ -155,6 +215,75 @@
     if (googleLoginBtn && googleLoginLabel) {
       googleLoginBtn.addEventListener('click', () => {
         googleLoginLabel.textContent = 'Connecting to Google...';
+      });
+    }
+
+    const fillDemoBtn = document.getElementById('fill-demo-creds-btn');
+    const demoEmailInput = document.getElementById('demo-email');
+    const demoPasswordInput = document.getElementById('demo-password');
+    const demoForm = document.getElementById('demo-login-form');
+    const demoErrorBox = document.getElementById('demo-login-error');
+    const demoSubmitBtn = document.getElementById('demo-login-submit');
+    const demoBtnText = document.getElementById('demo-login-btn-text');
+
+    if (fillDemoBtn && demoEmailInput && demoPasswordInput) {
+      fillDemoBtn.addEventListener('click', () => {
+        demoEmailInput.value = 'reviewer@sjbs.ai';
+        demoPasswordInput.value = 'Razorpay@2026';
+        if (demoErrorBox) demoErrorBox.classList.add('hidden');
+      });
+    }
+
+    if (demoForm) {
+      demoForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (demoErrorBox) demoErrorBox.classList.add('hidden');
+
+        const apiBase = (typeof CONFIG !== 'undefined' && CONFIG.API_BASE_URL)
+          ? CONFIG.API_BASE_URL
+          : 'https://review-ai-backend-03sb.onrender.com';
+
+        const email = (demoEmailInput?.value || '').trim();
+        const password = (demoPasswordInput?.value || '').trim();
+
+        if (demoSubmitBtn) demoSubmitBtn.disabled = true;
+        if (demoBtnText) demoBtnText.textContent = 'Signing in (waking server if idle)...';
+
+        try {
+          const res = await fetch(`${apiBase}/auth/demo-login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ email, password })
+          });
+
+          const data = await res.json();
+          if (!res.ok || !data.success || !data.user) {
+            throw new Error(data.message || 'Invalid test credentials');
+          }
+
+          if (typeof CONFIG !== 'undefined' && CONFIG.STORAGE_KEYS) {
+            localStorage.setItem(CONFIG.STORAGE_KEYS.USER_ID, data.user._id);
+            localStorage.setItem(CONFIG.STORAGE_KEYS.USER_NAME, data.user.displayName || 'Razorpay Reviewer');
+            localStorage.setItem(CONFIG.STORAGE_KEYS.USER_DATA, JSON.stringify(data.user));
+
+            if (Array.isArray(data.user.locations) && data.user.locations.length > 0) {
+              const primaryLoc = data.user.locations[0];
+              localStorage.setItem(CONFIG.STORAGE_KEYS.ACTIVE_BUSINESS_ID, primaryLoc.locationId || primaryLoc._id);
+              localStorage.setItem(CONFIG.STORAGE_KEYS.BUSINESS_NAME, primaryLoc.locationName || 'SJbs Demo Store');
+              localStorage.setItem(CONFIG.STORAGE_KEYS.BUSINESS_PLAN, primaryLoc.subscriptionStatus || 'free');
+            }
+          }
+
+          window.location.href = data.redirectUrl || `inbox.html?userId=${encodeURIComponent(data.user._id)}&userName=${encodeURIComponent(data.user.displayName || 'Razorpay Reviewer')}`;
+        } catch (err) {
+          if (demoErrorBox) {
+            demoErrorBox.textContent = err.message || 'Unable to sign in with test account.';
+            demoErrorBox.classList.remove('hidden');
+          }
+          if (demoSubmitBtn) demoSubmitBtn.disabled = false;
+          if (demoBtnText) demoBtnText.textContent = 'Sign in with Test Account';
+        }
       });
     }
   </script>
